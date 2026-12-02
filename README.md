@@ -16,12 +16,16 @@
    ├─ 仓内拣选与装车核验-业务挖掘报告.md                 # 三任务作答与模型评分（三项均 88/100）
    ├─ 远川物流-三任务作答-业务机会·基线·决策链.html      # 三任务作答的可读版本
    ├─ 远川物流-FDE结论总流程图.html                      # 现状 → 判断 → 路径 三段合一流程图
-   └─ agent-system/                                    # 提示词归档 + 智能体系统技术方案
+   ├─ agent-system/                                    # 提示词归档 + 智能体系统技术方案
       ├─ README.md
       ├─ PROMPT.md
       ├─ 远川物流-智能体系统-技术方案.md
       ├─ 远川物流-智能体系统-技术方案.docx
       └─ 远川物流-仓内拣选与装车核验-技术方案.md
+   └─ 提交凭证-issue与PR/                               # 向第三方仓库提交 Issue / PR 的凭证
+      ├─ README.md
+      ├─ 01-issue-1-已创建.png
+      └─ 02-pull-request-2-已创建.png
 ```
 
 ## 材料说明
@@ -87,6 +91,19 @@
 - 完整合规报告：[`docs/license/开源许可证合规核对报告.md`](./docs/license/开源许可证合规核对报告.md) ／ [DOCX 版](./docs/license/开源许可证合规核对报告.docx)
 
 **重要声明**：迁入内容不改变上游许可证状态。上游仓库未附项目级 LICENSE，源码多处标注华为版权与 All rights reserved，`cmake/util/makeself/` 为 GPL-2.0 第三方组件。本仓库仅作课程归档，**不构成对这些代码的再许可**；对外分发前须按报告中的待办补齐授权与声明。
+
+## 提交凭证（Issue 与 Pull Request）
+
+向第三方开源仓库 `3ek1E/ollama-service-lab` 提交了一个 Issue 与一个 Pull Request，凭证截图与说明留档在 [`docs/提交凭证-issue与PR/`](./docs/提交凭证-issue与PR/)：
+
+| 类型 | 编号 | 标题 | 状态 |
+|---|---|---|---|
+| Issue | [#1](https://github.com/3ek1E/ollama-service-lab/issues/1) | 就绪检查缺失：/healthz 不代表上游可用，public-tunnel.ps1 的前置校验因此失效 | open |
+| Pull Request | [#2](https://github.com/3ek1E/ollama-service-lab/pull/2) | feat(gateway): 新增 /readyz 上游就绪探测，修正隧道前置校验 | open（5 files，+76 / −3） |
+
+- 分支：`mw2wbyys6t-sudo:feat/readyz-upstream-probe`（commit `34a638c`）→ `3ek1E:main`；PR 正文含 `Closes #1`。
+- 改动要点：新增免认证 `GET /readyz` 探测上游 `/api/version`（200/503，2 秒缓存），隧道脚本前置校验改用它，并补 2 个单元测试；本地 `Ran 10 tests ... OK`。
+- 边界：PR 由 fork 发起，需上游维护者评审与批准后 Actions 才会运行，**不代表已被接受或合并**。
 
 ## 系统代码（fde-agent）
 
