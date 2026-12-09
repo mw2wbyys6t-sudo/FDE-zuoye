@@ -1,0 +1,309 @@
+{
+  "url": "https://settlement-copilot.app.workbuddy.host/?sharecode=PFO3BIQLO2",
+  "case": "BK2610-0187",
+  "tested_at": "2026-12-09",
+  "results": [
+    {
+      "id": "TC-01",
+      "title": "打开演示地址，首屏加载",
+      "expect": "显示登录区与查询区",
+      "actual": "未登录且含查询按钮=True",
+      "pass": true,
+      "screenshot": "01-首屏-未登录.png",
+      "note": ""
+    },
+    {
+      "id": "TC-02",
+      "title": "错误口令登录被拒",
+      "expect": "不进入已登录状态",
+      "actual": "已登录=False",
+      "pass": true,
+      "screenshot": "02-错误口令被拒.png",
+      "note": ""
+    },
+    {
+      "id": "TC-03",
+      "title": "结算专员登录并显示角色与客户范围",
+      "expect": "settler / C-0731",
+      "actual": "已登录：settler，客户范围 [\"C-0731\"]",
+      "pass": true,
+      "screenshot": "03-登录成功-结算专员.png",
+      "note": ""
+    },
+    {
+      "id": "TC-04",
+      "title": "查询 BK2610-0187 并展示单票、费率卡与缺口",
+      "expect": "单票+提单+V4+缺口 2,610.00 CNY",
+      "actual": "全部命中=True",
+      "pass": true,
+      "screenshot": "04-单票结果-费用行.png",
+      "note": ""
+    },
+    {
+      "id": "TC-05",
+      "title": "费用行归集为 6 行且行号连续",
+      "expect": "L1–L6 共 6 行",
+      "actual": "行号=L1,L2,L3,L4,L5,L6",
+      "pass": true,
+      "screenshot": null,
+      "note": ""
+    },
+    {
+      "id": "TC-06",
+      "title": "差异清单 4 条（缺项 3 + 未匹配 1）",
+      "expect": "4 条且类型正确",
+      "actual": "命中 4 条",
+      "pass": true,
+      "screenshot": "05-差异清单.png",
+      "note": ""
+    },
+    {
+      "id": "TC-07",
+      "title": "缺口合计与三条缺项之和一致",
+      "expect": "1,180+980+450 = 2,610",
+      "actual": "页面缺口=True",
+      "pass": true,
+      "screenshot": null,
+      "note": ""
+    },
+    {
+      "id": "TC-08",
+      "title": "复核与导出区四个动作齐全",
+      "expect": "四按钮存在",
+      "actual": "齐全=True",
+      "pass": true,
+      "screenshot": "06-复核与导出.png",
+      "note": ""
+    },
+    {
+      "id": "TC-09",
+      "title": "知识库检索返回条款与来源",
+      "expect": "≥3 条，标注 local_mirror",
+      "actual": "命中 3 条",
+      "pass": true,
+      "screenshot": "07-知识库检索.png",
+      "note": "后端 harness(no-endpoint)，回落本地镜像"
+    },
+    {
+      "id": "TC-10",
+      "title": "知识图谱给出 3 跳费率适用依据",
+      "expect": "客户→合同→费率卡→费用项",
+      "actual": "3跳=True",
+      "pass": true,
+      "screenshot": "08-知识图谱.png",
+      "note": ""
+    },
+    {
+      "id": "TC-11",
+      "title": "生成复核草稿并冻结缺口",
+      "expect": "返回草稿号，缺口冻结 2,610.00 CNY",
+      "actual": "已生成草稿 RC-C5ED1FDA，冻结缺口 {\"CNY\":\"2,610.00 CNY\"}",
+      "pass": true,
+      "screenshot": "09-生成复核草稿.png",
+      "note": ""
+    },
+    {
+      "id": "TC-12",
+      "title": "提交复核后状态 submitted",
+      "expect": "status=submitted",
+      "actual": "已提交 RC-C5ED1FDA，状态 submitted",
+      "pass": true,
+      "screenshot": "10-提交复核.png",
+      "note": ""
+    },
+    {
+      "id": "TC-13",
+      "title": "提交人自审被拒（红线 Z-4）",
+      "expect": "拒绝审批并给出可读原因",
+      "actual": "已拒绝=True；JS 报错=True",
+      "pass": true,
+      "screenshot": "11-自审被拒.png",
+      "note": "DEF-01：拒绝原因前叠加 TypeError 文案"
+    },
+    {
+      "id": "TC-14",
+      "title": "结算专员导出被服务端拒绝（权限矩阵）",
+      "expect": "403 且提示无导出权限",
+      "actual": "403=True；页面可见原因=False",
+      "pass": true,
+      "screenshot": "12-导出无权限-前端报错.png",
+      "note": "DEF-02：403 只返回 detail，前端读 code 抛 TypeError，用户看不到「无 export 权限」"
+    },
+    {
+      "id": "TC-15",
+      "title": "复核人（他人）审批通过",
+      "expect": "status=approved，审批人 zhouhui",
+      "actual": "审批完成=True",
+      "pass": true,
+      "screenshot": "13-复核人审批通过.png",
+      "note": ""
+    },
+    {
+      "id": "TC-16",
+      "title": "复核人导出追溯包",
+      "expect": "触发下载且文件非空",
+      "actual": "下载=False 大小=0",
+      "pass": false,
+      "screenshot": "14-导出追溯包.png",
+      "note": ""
+    },
+    {
+      "id": "TC-17",
+      "title": "复核人在独立会话中处理待审草稿",
+      "expect": "能列出待审并完成审批",
+      "actual": "审批接口被调用=False",
+      "pass": false,
+      "screenshot": "15-独立会话-审批无待审.png",
+      "note": "DEF-03：无待审列表，跨会话拿不到 case_id，审批按钮空转"
+    },
+    {
+      "id": "TC-18",
+      "title": "单证角色不可见金额（一票否决项 Z-1/AC-09）",
+      "expect": "价格字段不可见，且有可读提示",
+      "actual": "接口 403=True；页面可读提示=False",
+      "pass": false,
+      "screenshot": "16-单证角色-价格拦截.png",
+      "note": "DEF-04：403 detail=「角色 operator 无 view_price 权限」，前端未渲染，页面只剩 TypeError"
+    },
+    {
+      "id": "TC-19",
+      "title": "查询不存在的票号",
+      "expect": "返回 NOT_FOUND 明确提示，不崩溃",
+      "actual": "提示=True",
+      "pass": true,
+      "screenshot": "17-不存在票号.png",
+      "note": ""
+    }
+  ],
+  "api": [
+    {
+      "method": "POST",
+      "status": 401,
+      "path": "/auth/login",
+      "body": "{\"ok\":false,\"data\":null,\"error\":{\"code\":\"UNAUTHORIZED\",\"msg\":\"账号或口令不正确\"}}"
+    },
+    {
+      "method": "POST",
+      "status": 200,
+      "path": "/auth/login",
+      "body": "{\"ok\":true,\"data\":{\"token\":\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjaGVubGlsaSIsInJvbGUiOiJzZXR0bGVyIiwic2NvcGUiOlsiQy0wNzMxIl0sImlhdCI6MTc5NjgyMzYxNCwiZXhwIjoxNzk2ODMwODE0fQ.cdTAiPESzgYlke2RNZKdFwEkgeDrvxR8Cjqu"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "path": "/api/shipments/BK2610-0187",
+      "body": "{\"ok\":true,\"data\":{\"shipment_id\":\"SO2610-0187\",\"customer\":\"宁波恒晟机电（C-0731）\",\"order_no\":\"SO2610-0187\",\"booking_no\":\"BK2610-0187\",\"bl_no\":\"HLCUNB26100457\",\"bl_date\":\"2026-10-09\",\"route\":\"NINGBO-RTM\",\"ctn_type\":\"40HQ\",\"conta"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "path": "/api/diff/SO2610-0187",
+      "body": "{\"ok\":true,\"data\":{\"shipment_id\":\"SO2610-0187\",\"customer\":\"宁波恒晟机电（C-0731）\",\"bl_no\":\"HLCUNB26100457\",\"bl_date\":\"2026-10-09\",\"rate_card\":\"V4\",\"rate_card_period\":\"2026-10-01 ~ 长期\",\"required\":[{\"fee_code\":\"OCF\",\"fee_name\":\"海"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "path": "/api/kb/search",
+      "body": "{\"ok\":true,\"data\":{\"provider\":\"harness(no-endpoint)\",\"hits\":[{\"doc_no\":\"HC-FIN-2024-07\",\"clause_no\":\"§5.1\",\"title\":\"费率卡版本登记\",\"snippet\":\"客户费率卡每次调整须登记版本号、生效起止日期与审批人，并在 1 个工作日内通知单证与客服。 未登记版本号或未标注生效期的费率表，不得作为出账依据。\",\"score\":0"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "path": "/api/graph/why",
+      "body": "{\"ok\":true,\"data\":{\"path\":[{\"from\":\"Customer:C-0731\",\"predicate\":\"HAS_CONTRACT\",\"to\":\"Contract:HC-2026-011\",\"source_ref\":\"HC-TST-2026-001 §3.1\"},{\"from\":\"Contract:HC-2026-011\",\"predicate\":\"HAS_RATE\",\"to\":\"RateCard:V4\",\"s"
+    },
+    {
+      "method": "POST",
+      "status": 200,
+      "path": "/api/review/draft/SO2610-0187",
+      "body": "{\"ok\":true,\"data\":{\"case_id\":\"RC-C5ED1FDA\",\"shipment_id\":\"SO2610-0187\",\"status\":\"draft\",\"created_by\":\"chenlili\",\"created_role\":\"settler\",\"created_at\":\"2026-12-09T21:40:21\",\"snapshot\":{\"rate_card\":\"V4\",\"totals\":{\"CNY\":\"2,"
+    },
+    {
+      "method": "POST",
+      "status": 200,
+      "path": "/api/review/submit/RC-C5ED1FDA",
+      "body": "{\"ok\":true,\"data\":{\"case_id\":\"RC-C5ED1FDA\",\"shipment_id\":\"SO2610-0187\",\"status\":\"submitted\",\"created_by\":\"chenlili\",\"created_role\":\"settler\",\"created_at\":\"2026-12-09T21:40:21\",\"snapshot\":{\"rate_card\":\"V4\",\"totals\":{\"CNY\""
+    },
+    {
+      "method": "POST",
+      "status": 403,
+      "path": "/api/review/approve/RC-C5ED1FDA",
+      "body": "{\"detail\":\"角色 settler 无 approve 权限\"}"
+    },
+    {
+      "method": "POST",
+      "status": 403,
+      "path": "/api/export/pack",
+      "body": "{\"detail\":\"角色 settler 无 export 权限\"}"
+    },
+    {
+      "method": "POST",
+      "status": 200,
+      "path": "/auth/login",
+      "body": "{\"ok\":true,\"data\":{\"token\":\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ6aG91aHVpIiwicm9sZSI6InJldmlld2VyIiwic2NvcGUiOlsiKiJdLCJpYXQiOjE3OTY4MjM2MjcsImV4cCI6MTc5NjgzMDgyN30.71LqjPfkbEp3A2BAGy253U3rfIEiznC0NPimXOsfKtM"
+    },
+    {
+      "method": "POST",
+      "status": 200,
+      "path": "/api/review/approve/RC-C5ED1FDA",
+      "body": "{\"ok\":true,\"data\":{\"case_id\":\"RC-C5ED1FDA\",\"shipment_id\":\"SO2610-0187\",\"status\":\"approved\",\"created_by\":\"chenlili\",\"created_role\":\"settler\",\"created_at\":\"2026-12-09T21:40:21\",\"snapshot\":{\"rate_card\":\"V4\",\"totals\":{\"CNY\":"
+    },
+    {
+      "method": "POST",
+      "status": 200,
+      "path": "/api/export/pack",
+      "body": "{\"ok\":true,\"data\":{\"pack\":{\"shipment_id\":\"SO2610-0187\",\"customer\":\"宁波恒晟机电（C-0731）\",\"bl_no\":\"HLCUNB26100457\",\"bl_date\":\"2026-10-09\",\"fee_items\":[{\"fee_code\":\"LSS\",\"fee_name\":\"低硫附加费\",\"amount\":\"1,180.00 CNY\",\"currency\":\"CNY"
+    },
+    {
+      "method": "POST",
+      "status": 200,
+      "path": "/auth/login",
+      "body": "{\"ok\":true,\"data\":{\"token\":\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ6aG91aHVpIiwicm9sZSI6InJldmlld2VyIiwic2NvcGUiOlsiKiJdLCJpYXQiOjE3OTY4MjM2NDAsImV4cCI6MTc5NjgzMDg0MH0.tLNZc90p0ynfA9DHAtUfiw5WJY8D6CmtNLR_szu2kCk"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "path": "/api/shipments/BK2610-0187",
+      "body": "{\"ok\":true,\"data\":{\"shipment_id\":\"SO2610-0187\",\"customer\":\"宁波恒晟机电（C-0731）\",\"order_no\":\"SO2610-0187\",\"booking_no\":\"BK2610-0187\",\"bl_no\":\"HLCUNB26100457\",\"bl_date\":\"2026-10-09\",\"route\":\"NINGBO-RTM\",\"ctn_type\":\"40HQ\",\"conta"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "path": "/api/diff/SO2610-0187",
+      "body": "{\"ok\":true,\"data\":{\"shipment_id\":\"SO2610-0187\",\"customer\":\"宁波恒晟机电（C-0731）\",\"bl_no\":\"HLCUNB26100457\",\"bl_date\":\"2026-10-09\",\"rate_card\":\"V4\",\"rate_card_period\":\"2026-10-01 ~ 长期\",\"required\":[{\"fee_code\":\"OCF\",\"fee_name\":\"海"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "path": "/api/kb/search",
+      "body": "{\"ok\":true,\"data\":{\"provider\":\"harness(no-endpoint)\",\"hits\":[{\"doc_no\":\"HC-FIN-2024-07\",\"clause_no\":\"§5.1\",\"title\":\"费率卡版本登记\",\"snippet\":\"客户费率卡每次调整须登记版本号、生效起止日期与审批人，并在 1 个工作日内通知单证与客服。 未登记版本号或未标注生效期的费率表，不得作为出账依据。\",\"score\":0"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "path": "/api/graph/why",
+      "body": "{\"ok\":true,\"data\":{\"path\":[{\"from\":\"Customer:C-0731\",\"predicate\":\"HAS_CONTRACT\",\"to\":\"Contract:HC-2026-011\",\"source_ref\":\"HC-TST-2026-001 §3.1\"},{\"from\":\"Contract:HC-2026-011\",\"predicate\":\"HAS_RATE\",\"to\":\"RateCard:V4\",\"s"
+    },
+    {
+      "method": "POST",
+      "status": 200,
+      "path": "/auth/login",
+      "body": "{\"ok\":true,\"data\":{\"token\":\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ6aGFuZ3dlaSIsInJvbGUiOiJvcGVyYXRvciIsInNjb3BlIjpbIkMtMDczMSJdLCJpYXQiOjE3OTY4MjM2NDcsImV4cCI6MTc5NjgzMDg0N30.yqb93ORJVViUUN11CMiaij6lUMoIPZ5tFri"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "path": "/api/shipments/BK2610-0187",
+      "body": "{\"ok\":true,\"data\":{\"shipment_id\":\"SO2610-0187\",\"customer\":\"宁波恒晟机电（C-0731）\",\"order_no\":\"SO2610-0187\",\"booking_no\":\"BK2610-0187\",\"bl_no\":\"HLCUNB26100457\",\"bl_date\":\"2026-10-09\",\"route\":\"NINGBO-RTM\",\"ctn_type\":\"40HQ\",\"conta"
+    },
+    {
+      "method": "GET",
+      "status": 403,
+      "path": "/api/diff/SO2610-0187",
+      "body": "{\"detail\":\"角色 operator 无 view_price 权限\"}"
+    }
+  ],
+  "hosts": {
+    "settlement-copilot.app.workbuddy.host": 24
+  }
+}

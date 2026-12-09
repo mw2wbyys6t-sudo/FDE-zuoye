@@ -17,15 +17,20 @@
    ├─ 远川物流-三任务作答-业务机会·基线·决策链.html      # 三任务作答的可读版本
    ├─ 远川物流-FDE结论总流程图.html                      # 现状 → 判断 → 路径 三段合一流程图
    ├─ agent-system/                                    # 提示词归档 + 智能体系统技术方案
+   │  ├─ README.md
+   │  ├─ PROMPT.md
+   │  ├─ 远川物流-智能体系统-技术方案.md
+   │  ├─ 远川物流-智能体系统-技术方案.docx
+   │  └─ 远川物流-仓内拣选与装车核验-技术方案.md
+   ├─ 提交凭证-issue与PR/                               # 向第三方仓库提交 Issue / PR 的凭证
+   │  ├─ README.md
+   │  ├─ 01-issue-1-已创建.png
+   │  └─ 02-pull-request-2-已创建.png
+   └─ 结算复核助手-测试/                                 # 对他人 Demo 的验收测试留档
       ├─ README.md
-      ├─ PROMPT.md
-      ├─ 远川物流-智能体系统-技术方案.md
-      ├─ 远川物流-智能体系统-技术方案.docx
-      └─ 远川物流-仓内拣选与装车核验-技术方案.md
-   └─ 提交凭证-issue与PR/                               # 向第三方仓库提交 Issue / PR 的凭证
-      ├─ README.md
-      ├─ 01-issue-1-已创建.png
-      └─ 02-pull-request-2-已创建.png
+      ├─ 测试报告.html / 测试报告.md
+      ├─ 测试结果明细.json / 接口原始数据.json
+      └─ screenshots/（17 张过程截图）
 ```
 
 ## 材料说明
@@ -104,6 +109,23 @@
 - 分支：`mw2wbyys6t-sudo:feat/readyz-upstream-probe`（commit `34a638c`）→ `3ek1E:main`；PR 正文含 `Closes #1`。
 - 改动要点：新增免认证 `GET /readyz` 探测上游 `/api/version`（200/503，2 秒缓存），隧道脚本前置校验改用它，并补 2 个单元测试；本地 `Ran 10 tests ... OK`。
 - 边界：PR 由 fork 发起，需上游维护者评审与批准后 Actions 才会运行，**不代表已被接受或合并**。
+
+## 第三方 Demo 验收测试（结算复核助手）
+
+对同学的 FDE 作业 Demo（[trade-settlement-trace-f25015243](https://github.com/yuzhouwudizhizuntianwang/trade-settlement-trace-f25015243)）做了一次独立验收测试，把过程截图、用例结果和接口原始数据留档在 [`docs/结算复核助手-测试/`](./docs/结算复核助手-测试/)：
+
+| 项 | 内容 |
+|---|---|
+| 被测地址 | https://settlement-copilot.app.workbuddy.host/?sharecode=PFO3BIQLO2 |
+| 测试方式 | 黑盒功能测试（真实浏览器操作）+ 接口抓包复核，三角色账号交叉验证 |
+| 用例 | 19 条，通过 16 条（84.2%） |
+| 核心结论 | ¥2,610 缺口、费率卡 V4、3 跳图谱、三角色服务端权限均可复现；存在 7 条缺陷（3 条 P1） |
+| 推荐入口 | [`docs/结算复核助手-测试/测试报告.html`](./docs/结算复核助手-测试/测试报告.html)（单文件，17 张截图已内嵌） |
+| 证据 | `screenshots/` 17 张、`测试结果明细.json`（用例+请求）、`接口原始数据.json`（接口响应体） |
+
+主要问题：4xx 错误统一渲染成 JS TypeError（真实原因被吞）、复核人跨会话无待审列表、单证角色查询后整页空白、导出是 JSON 不是 PDF、追溯链只到一级。
+
+> 边界：被测对象是他人课程作业 Demo，结论仅针对 2026-12-09 的线上快照；数据为演示环境合成样本，不含真实客户信息。
 
 ## 系统代码（fde-agent）
 
