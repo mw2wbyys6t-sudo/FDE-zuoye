@@ -21,6 +21,7 @@ from app.api.routes_wiki import router as wiki_router          # Wiki 路由
 from app.api.routes_agents import router as agents_router      # Agent 路由
 from app.api.routes_tasks import router as tasks_router        # 任务编排路由
 from app.api.routes_execution import router as exec_router     # 执行层路由
+from app.api.routes_demo import router as demo_router          # 三维仿真路由
 
 CONFIG = load_config()                                        # 启动即加载配置，缺配置直接失败
 TRACE = TraceWriter(get(CONFIG, "app.trace_dir", "./var/trace"),
@@ -36,6 +37,7 @@ app.include_router(wiki_router)                                # 挂载 Wiki 路
 app.include_router(agents_router)                              # 挂载 Agent 路由
 app.include_router(tasks_router)                               # 挂载任务编排路由
 app.include_router(exec_router)                                # 挂载执行层路由
+app.include_router(demo_router)                                # 挂载三维仿真路由
 WEB_DIR = Path(__file__).parent / "web"                        # 前端静态目录
 app.mount("/ui", StaticFiles(directory=str(WEB_DIR), html=True), name="ui")   # 挂载 MVP 控制台
 

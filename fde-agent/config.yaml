@@ -36,3 +36,57 @@ exec:                                       # 现场执行阈值
   overdue_minutes: 15                       # 挂起未处置超时阈值（分钟）
 slo:                                        # 性能目标
   p95_ms: 8000                              # 单任务 P95 上限（毫秒），压测脚本读取
+
+demo:                                       # 三维仿真场景（后端下发，前端只负责渲染）
+  warehouse: 远川物流·宁波北仑仓              # 场景名称，出现在页面标题
+  stations:                                 # 产线工位，前端按 x 坐标摆放
+    - {id: pick, name: 拣选区, x: -7.5}       # 起点
+    - {id: check, name: 复核台, x: 0}         # 判定点
+    - {id: dock, name: 装车口, x: 7.5}        # 放行终点
+    - {id: exception, name: 异常区, x: 0, z: -5.2}   # 挂起/退回暂存
+  rules:                                    # 规则目录，供前端图例展示
+    - {id: R1, name: 规格差异}
+    - {id: R2, name: 取消状态}
+    - {id: R3, name: 说明随单}
+    - {id: R4, name: 系统不可用}
+  cases:                                    # 仿真样本：覆盖放行、提示、挂起三类结果
+    - biz_id: W26-1001                      # 正常票
+      sku: SKU-A-500
+      base_sku: SKU-A
+      spec: 500ml
+      neighbor_specs: []
+      zone: A1
+    - biz_id: W26-1002                      # 邻位同系列不同规格 → R1 提示
+      sku: SKU-A-550
+      base_sku: SKU-A
+      spec: 550ml
+      neighbor_specs: [500ml]
+      zone: A1
+    - biz_id: W26-1003                      # 已取消仍流转 → R2 挂起
+      sku: SKU-B-1L
+      base_sku: SKU-B
+      spec: 1L
+      zone: B2
+      cancelled: true
+      cancel_seen_ago_min: 12
+      data_asof: "2026-12-09 14:20"
+    - biz_id: W26-1004                      # 说明未随单 → R3 提示
+      sku: SKU-C-200
+      base_sku: SKU-C
+      spec: 200g
+      zone: C1
+      note_text: 客户要求换 250g，口头沟通未落单
+      note_attached: false
+    - biz_id: W26-1005                      # 关键系统不可用 → R4 挂起
+      sku: SKU-D-2P
+      base_sku: SKU-D
+      spec: 2 件装
+      zone: D1
+      system_available: false
+      data_asof: "2026-12-09 14:20"
+    - biz_id: W26-1006                      # 正常票（用于对比误报）
+      sku: SKU-A-500
+      base_sku: SKU-A
+      spec: 500ml
+      neighbor_specs: [500ml]
+      zone: A2

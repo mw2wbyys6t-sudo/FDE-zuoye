@@ -26,6 +26,7 @@ body{margin:0;background:var(--bg);color:var(--text);
   padding:9px 12px;border-radius:var(--radius);cursor:pointer;font-size:14px} /* 导航项 */
 .nav-item:hover{background:rgba(255,255,255,.06)} /* 悬停 */
 .nav-item.active{background:rgba(10,184,97,.16);color:#fff;box-shadow:inset 2px 0 0 var(--brand)} /* 选中 */
+.nav-link{display:block;text-decoration:none} /* 跳转类导航与按钮对齐 */
 .nav-foot{margin-top:auto;padding:12px;font-size:12px} /* 底部链接 */
 .nav-foot a{color:#8b9096;text-decoration:none}       /* 链接样式 */
 

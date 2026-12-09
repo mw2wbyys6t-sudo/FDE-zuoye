@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>仓储拣选质检 · 三维仿真</title>
+  <link rel="stylesheet" href="./scene.css">
+</head>
+<body>
+  <!-- 三维画布：所有场景元素由 scene.js 用 Three.js 绘制 -->
+  <canvas id="scene"></canvas>
+
+  <!-- 顶部状态条 -->
+  <header class="topbar">
+    <h1>仓储拣选质检 · 三维仿真</h1>
+    <span class="wh" id="wh-name">远川物流·宁波北仑仓</span>
+    <span class="spacer"></span>
+    <span class="chip"><span class="dot" id="dot-api"></span><span id="txt-api">后端连接中…</span></span>
+    <span class="chip"><span class="dot" id="dot-llm"></span><span id="txt-llm">模型探测中…</span></span>
+    <a class="chip" href="./index.html">返回控制台</a>
+  </header>
+
+  <!-- 左侧：波次样本 -->
+  <aside class="panel left">
+    <h2>波次样本</h2>
+    <div class="case-list" id="cases"></div>
+    <button class="btn" id="btn-run">运行整条波次</button>
+    <button class="btn ghost" id="btn-reset">重置场景</button>
+  </aside>
+
+  <!-- 右侧：判定与日志 -->
+  <aside class="panel right">
+    <h2>当前判定</h2>
+    <div class="verdict" id="verdict">
+      <div class="lv"><span class="badge pass">待检</span>点击箱子或运行波次</div>
+      <div class="meta">判定由后端规则引擎给出，模型只负责把理由说清楚</div>
+    </div>
+
+    <h2 style="margin-top:6px">实时日志</h2>
+    <div class="log" id="log"></div>
+
+    <h2 style="margin-top:6px">本次统计</h2>
+    <div class="kpis">
+      <div class="kpi"><b id="k-total">0</b><small>已判定</small></div>
+      <div class="kpi"><b id="k-pass" style="color:var(--ok)">0</b><small>放行</small></div>
+      <div class="kpi"><b id="k-warn" style="color:var(--warn)">0</b><small>提示</small></div>
+      <div class="kpi"><b id="k-hold" style="color:var(--danger)">0</b><small>挂起</small></div>
+      <div class="kpi"><b id="k-avg">0ms</b><small>平均耗时</small></div>
+      <div class="kpi"><b id="k-llm">0</b><small>模型解释</small></div>
+    </div>
+  </aside>
+
+  <!-- 底部图例 -->
+  <div class="legend">
+    <span><i style="background:#2ea043"></i>放行</span>
+    <span><i style="background:#d29922"></i>提示（可继续，需核对）</span>
+    <span><i style="background:#f85149"></i>挂起（转人工）</span>
+    <span>R1 规格差异 · R2 取消状态 · R3 说明随单 · R4 系统不可用</span>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- Three.js 与控制器：本地 vendor，离线可用 -->
+  <script src="./vendor/three.min.js"></script>
+  <script src="./vendor/OrbitControls.js"></script>
+  <script src="./scene.js"></script>
+</body>
+</html>
