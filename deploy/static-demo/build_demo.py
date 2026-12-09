@@ -43,6 +43,9 @@ def build(out_dir: Path) -> int:                              # 构建
         html = html.replace('<div class="app">', BANNER + "\n<div class=\"app\">")   # 插入横幅
     html = html.replace("<title>FDE Agent Console</title>",
                         "<title>FDE Agent Console · 演示</title>")   # 标题标注演示
+    # 三维场景依赖后端接口，静态包里没有该页面，去掉入口避免点击 404
+    html = "\n".join(line for line in html.splitlines()
+                     if 'href="./scene.html"' not in line)          # 移除三维入口
     index.write_text(html, encoding="utf-8")                    # 写回
 
     css = public / "styles.css"                                # 样式

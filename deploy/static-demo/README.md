@@ -25,6 +25,7 @@ python deploy/static-demo/build_demo.py
 - 顶部横幅明确标注"演示模式"，不得删除后再对外展示。
 - 规则判定与后端 `app/execution/rules.py` 的 R1–R4 对齐，但**不含真实数据校验**，不能用于验收。
 - 这是演示外壳，不是系统本体；真实系统需运行 `fde-agent`（Python/FastAPI）。
+- 三维仿真页面依赖后端 `/v1/demo/*` 接口，构建时会移除控制台里的「三维仿真」入口，避免静态站点击 404。
 
 ## 已部署实例
 
