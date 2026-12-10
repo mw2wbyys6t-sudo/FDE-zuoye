@@ -17,15 +17,26 @@
     <span class="spacer"></span>
     <span class="chip"><span class="dot" id="dot-api"></span><span id="txt-api">后端连接中…</span></span>
     <span class="chip"><span class="dot" id="dot-llm"></span><span id="txt-llm">模型探测中…</span></span>
+    <button class="chip as-btn" id="btn-panels" type="button">隐藏面板</button>
     <a class="chip" href="./index.html">返回控制台</a>
   </header>
+
+  <!-- 机位预设：键盘 1–4 同效 -->
+  <div class="views">
+    <button data-view="all" class="on" type="button">全景 1</button>
+    <button data-view="top" type="button">俯视 2</button>
+    <button data-view="line" type="button">产线 3</button>
+    <button data-view="check" type="button">复核台 4</button>
+  </div>
 
   <!-- 左侧：波次样本 -->
   <aside class="panel left">
     <h2>波次样本</h2>
     <div class="case-list" id="cases"></div>
     <button class="btn" id="btn-run">运行整条波次</button>
+    <button class="btn" id="btn-replay">回放最近波次</button>
     <button class="btn ghost" id="btn-reset">重置场景</button>
+    <p class="replay-hint">回放进度 <b id="k-replay">0/0</b> · 快捷键 H 收起面板</p>
   </aside>
 
   <!-- 右侧：判定与日志 -->
@@ -36,6 +47,25 @@
       <div class="meta">判定由后端规则引擎给出，模型只负责把理由说清楚</div>
     </div>
 
+    <!-- 处置表单：点击异常区红箱后出现 -->
+    <form class="dispose" id="dispose" hidden>
+      <h2>登记处置</h2>
+      <p class="d-target" id="d-target">—</p>
+      <label class="field"><span>动作</span>
+        <select id="d-action">
+          <option value="accept">采纳提示，继续</option>
+          <option value="override">覆盖放行</option>
+          <option value="return">退回拣选</option>
+        </select>
+      </label>
+      <label class="field"><span>接手人</span><input id="d-operator" class="input" value="王班长" maxlength="40"></label>
+      <label class="field"><span>原因</span><input id="d-reason" class="input" maxlength="200" placeholder="挂起单必填"></label>
+      <div class="row2">
+        <button class="btn" id="btn-d-submit" type="submit">提交处置</button>
+        <button class="btn ghost" id="btn-d-cancel" type="button">取消</button>
+      </div>
+    </form>
+
     <h2 style="margin-top:6px">实时日志</h2>
     <div class="log" id="log"></div>
 
@@ -45,6 +75,8 @@
       <div class="kpi"><b id="k-pass" style="color:var(--ok)">0</b><small>放行</small></div>
       <div class="kpi"><b id="k-warn" style="color:var(--warn)">0</b><small>提示</small></div>
       <div class="kpi"><b id="k-hold" style="color:var(--danger)">0</b><small>挂起</small></div>
+      <div class="kpi"><b id="k-closed" style="color:var(--ok)">0</b><small>已处置</small></div>
+      <div class="kpi"><b id="k-rate">—</b><small>闭环率</small></div>
       <div class="kpi"><b id="k-avg">0ms</b><small>平均耗时</small></div>
       <div class="kpi"><b id="k-llm">0</b><small>模型解释</small></div>
     </div>
@@ -55,6 +87,7 @@
     <span><i style="background:#2ea043"></i>放行</span>
     <span><i style="background:#d29922"></i>提示（可继续，需核对）</span>
     <span><i style="background:#f85149"></i>挂起（转人工）</span>
+    <span><i style="background:#3d8b6a"></i>已处置</span>
     <span>R1 规格差异 · R2 取消状态 · R3 说明随单 · R4 系统不可用</span>
   </div>
 

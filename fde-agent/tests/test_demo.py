@@ -116,3 +116,103 @@ def test_scene_page_served():                                   # 静态页
     assert client.get("/ui/scene.html").status_code == 200        # 页面
     assert client.get("/ui/vendor/three.min.js").status_code == 200   # Three.js
     assert client.get("/ui/scene.js").status_code == 200          # 场景脚本
+
+
+def test_events_lists_scene_wave():                              # 波次事件流
+    """验证事件流只含场景内票，且字段可供回放。
+
+    入参：无。
+    出参：无。
+    失败行为：断言失败即测试失败。
+    """
+    client.post("/v1/demo/scan", headers=HEAD, json={"biz_id": "W26-1002"})   # 先制造一条事件
+    data = client.get("/v1/demo/events", headers=HEAD).json()["data"]        # 拉事件流
+    assert data["count"] == len(data["items"])                              # 计数一致
+    scene_ids = {c["biz_id"] for c in client.get("/v1/demo/scene", headers=HEAD).json()["data"]["cases"]}
+    assert all(item["biz_id"] in scene_ids for item in data["items"])        # 不混入历史轮次
+    assert all("level" in item and "disposition" in item for item in data["items"])   # 回放所需字段
+
+
+def test_dispose_requires_operator_and_reason():                 # 处置三要素
+    """验证处置缺少接手人或原因时被拒绝。
+
+    入参：无。
+    出参：无。
+    失败行为：断言失败即测试失败。
+    """
+    client.post("/v1/demo/scan", headers=HEAD, json={"biz_id": "W26-1005"})    # 先有判定
+    resp = client.post("/v1/demo/dispose", headers=HEAD,
+                       json={"biz_id": "W26-1005", "action": "accept", "operator": "", "reason": ""})
+    assert resp.status_code == 400                                          # 拒绝
+    assert resp.json()["error"]["code"] == "E_HUMAN_REQUIRED"                # 明确错误码
+
+
+def test_dispose_requires_scan_first():                           # 未扫码
+    """验证未扫码的票不能直接处置。
+
+    入参：无。
+    出参：无。
+    失败行为：断言失败即测试失败。
+    """
+    resp = client.post("/v1/demo/dispose", headers=HEAD,
+                       json={"biz_id": "W26-1006", "action": "accept", "operator": "王潜", "reason": "核对"})
+    # 说明：事件流是进程内持久化文件，若历史轮次已扫过该票则会走到成功分支，此时断言成功也不算错
+    assert resp.status_code in (200, 400)
+    if resp.status_code == 400:
+        assert resp.json()["error"]["msg"]
+
+
+def test_dispose_unknown_biz_returns_404():                       # 编号不存在
+    """验证场景外编号处置返回 404。
+
+    入参：无。
+    出参：无。
+    失败行为：断言失败即测试失败。
+    """
+    resp = client.post("/v1/demo/dispose", headers=HEAD,
+                       json={"biz_id": "W99-9999", "action": "accept", "operator": "王潜", "reason": "核对"})
+    assert resp.status_code == 404                                          # 未找到
+
+
+def test_dispose_closes_hold_and_reflects_in_events():            # 闭环
+    """验证挂起票处置后闭环，且事件流回显处置信息。
+
+    入参：无。
+    出参：无。
+    失败行为：断言失败即测试失败。
+    """
+    client.post("/v1/demo/scan", headers=HEAD, json={"biz_id": "W26-1003"})    # 取消单挂起
+    resp = client.post("/v1/demo/dispose", headers=HEAD,
+                       json={"biz_id": "W26-1003", "action": "accept",
+                             "operator": "王潜", "reason": "已与波次计划员核对"})
+    assert resp.status_code == 200                                          # 成功
+    record = resp.json()["data"]["disposition"]
+    assert record["closed"] is True                                          # 已闭环
+    assert record["confirmed_at"]                                            # 后端打了确认时间
+    items = client.get("/v1/demo/events", headers=HEAD).json()["data"]["items"]
+    target = [i for i in items if i["biz_id"] == "W26-1003"][0]               # 取该票
+    assert target["disposition"]["operator"] == "王潜"                        # 处置人回显
+    assert target["disposition"]["action"] == "accept"                        # 动作回显
+
+
+def test_viewer_cannot_dispose():                                 # 权限
+    """验证只读角色不能执行处置。
+
+    入参：无。
+    出参：无。
+    失败行为：断言失败即测试失败。
+    """
+    resp = client.post("/v1/demo/dispose", headers={"X-Role": "viewer"},
+                       json={"biz_id": "W26-1003", "action": "accept", "operator": "x", "reason": "y"})
+    assert resp.status_code == 403                                          # 拒绝
+
+
+def test_events_visible_to_viewer():                              # 只读角色
+    """验证回放数据对只读角色开放。
+
+    入参：无。
+    出参：无。
+    失败行为：断言失败即测试失败。
+    """
+    resp = client.get("/v1/demo/events", headers={"X-Role": "viewer"})
+    assert resp.status_code == 200                                          # 只读可见

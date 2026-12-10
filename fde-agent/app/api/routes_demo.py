@@ -8,6 +8,7 @@
 """
 
 import time                                                   # 计时
+from datetime import datetime, timezone                        # 时间
 from typing import Any, Dict, List                             # 类型标注
 
 from fastapi import APIRouter, Depends, HTTPException           # 路由与依赖
@@ -17,7 +18,8 @@ from pydantic import BaseModel, Field                          # 请求体
 from app import errors as E                                    # 错误码
 from app.api.envelope import fail, ok                           # 统一响应
 from app.deps import ALLOWED_ROLES, CONFIG, EXEC, ROLE_DEP      # 单例与角色依赖
-from app.execution.models import ScanContext                    # 判定上下文
+from app.execution.models import DispositionIn, ScanContext     # 判定与处置契约
+from app.execution.service import ExecutionError                # 执行层业务异常
 from app.harness.guards import GuardError, check_permission      # 权限闸门
 from app.model import factory                                   # 模型工厂
 
@@ -29,6 +31,13 @@ EXPLAIN_SYSTEM = ("你是仓内复核助手。根据给定的规则命中结果�
 
 class ScanIn(BaseModel):                                        # 扫码请求
     biz_id: str = Field(min_length=3, max_length=40)            # 场景中的业务编号
+
+
+class DisposeIn(BaseModel):                                     # 处置请求
+    biz_id: str = Field(min_length=3, max_length=40)            # 场景中的业务编号
+    action: str = Field(pattern=r"^(accept|override|return)$")   # 采纳 / 覆盖放行 / 退回
+    operator: str = Field(default="", max_length=40)            # 接手人
+    reason: str = Field(default="", max_length=200)             # 处置原因
 
 
 def _cases() -> List[Dict[str, Any]]:                           # 读取场景样本
@@ -195,3 +204,80 @@ def warmup(role: str = Depends(ROLE_DEP)) -> Dict[str, Any]:
     except Exception as exc:                                     # 预热失败不影响主流程
         return ok({"warmed": False, "reason": str(exc)[:120],
                    "latency_ms": round((time.perf_counter() - started) * 1000, 1)})
+
+
+def _latest_scan(biz_id: str) -> Dict[str, Any]:                # 最新判定
+    """从事件流里取某业务编号最近一次扫码判定。
+
+    入参：biz_id 业务编号。
+    出参：事件字典（含 decision）；没有则返回空字典。
+    失败行为：不抛异常。
+    """
+    latest: Dict[str, Any] = {}                                  # 结果
+    for event in EXEC.events():                                  # 顺序读，后面的覆盖前面的
+        if event.get("type") == "scan" and event.get("biz_id") == biz_id:
+            latest = event                                     # 覆盖为更新的判定
+    return latest                                               # 返回
+
+
+@router.get("/events")                                           # 波次事件流
+def events(role: str = Depends(ROLE_DEP)) -> Dict[str, Any]:
+    """按业务编号汇总最近一次判定与处置，供前端回放。
+
+    入参：role 角色。
+    出参：统一三键结构，data.items 按时间升序，每票一条。
+    失败行为：无权限 403。
+    """
+    _guard(role, tuple(ALLOWED_ROLES))                           # 回放只读，全部白名单角色可见
+    known = {str(item.get("biz_id")) for item in _cases()}        # 只关心场景内的票
+    scans: Dict[str, Dict[str, Any]] = {}                        # biz_id -> 最新扫码事件
+    dispositions: Dict[str, Dict[str, Any]] = {}                  # decision_id -> 处置
+    # 原因：同一票会被反复扫码，回放只取每票最近一次，避免把历史轮次混进当前波次
+    for event in EXEC.events():
+        if event.get("type") == "scan" and str(event.get("biz_id")) in known:
+            scans[str(event.get("biz_id"))] = event               # 后面的覆盖前面的
+        elif event.get("type") == "disposition":
+            dispositions[event["disposition"]["decision_id"]] = event["disposition"]   # 归集处置
+    items = []                                                   # 对外条目
+    for event in sorted(scans.values(), key=lambda e: e.get("at", "")):
+        decision = event.get("decision", {})                      # 判定
+        disposition = dispositions.get(decision.get("decision_id", ""))   # 是否已处置
+        items.append({"at": event.get("at", ""), "biz_id": event.get("biz_id"),
+                      "level": decision.get("level", ""),
+                      "decision_id": decision.get("decision_id", ""),
+                      "rules": [r.get("rule_id") for r in decision.get("reasons", [])],
+                      "requires_human": bool(decision.get("requires_human", False)),
+                      "disposition": ({"action": disposition.get("action", ""),
+                                       "operator": disposition.get("operator", ""),
+                                       "reason": disposition.get("reason", "")}
+                                      if disposition else None)})   # 处置摘要
+    return ok({"items": items, "count": len(items)})             # 返回
+
+
+@router.post("/dispose")                                         # 处置闭环
+def dispose(body: DisposeIn, role: str = Depends(ROLE_DEP)) -> Any:
+    """对场景内一票执行处置，挂起单自动补齐三要素。
+
+    入参：body 处置请求；role 角色。
+    出参：统一三键结构，data 含处置记录。
+    失败行为：无权限 403；编号不存在或未扫码 400。
+    """
+    _guard(role)                                                 # 与扫码同一组角色
+    if not _case(body.biz_id):                                    # 不在场景内
+        return JSONResponse(status_code=404,
+                            content=fail(E.E_SCHEMA, "场景中不存在该业务编号：%s" % body.biz_id))
+    event = _latest_scan(body.biz_id)                             # 最近一次判定
+    if not event:                                                 # 还没扫过
+        return JSONResponse(status_code=400,
+                            content=fail(E.E_SCHEMA, "该票还没有判定，请先扫码：%s" % body.biz_id))
+    if not body.operator or not body.reason:                      # 三要素里的两项
+        return JSONResponse(status_code=400,
+                            content=fail(E.E_HUMAN_REQUIRED, "处置需填写接手人与原因"))
+    request = DispositionIn(decision_id=event["decision"]["decision_id"], action=body.action,
+                            operator=body.operator, reason=body.reason,
+                            confirmed_at=datetime.now(timezone.utc).isoformat())   # 确认时间由后端打
+    try:                                                          # 复用执行层闭环逻辑
+        record = EXEC.dispose(request)                             # 记处置
+    except ExecutionError as exc:                                 # 业务校验失败
+        return JSONResponse(status_code=400, content=fail(exc.code, exc.msg))
+    return ok({"biz_id": body.biz_id, "disposition": record.model_dump()})

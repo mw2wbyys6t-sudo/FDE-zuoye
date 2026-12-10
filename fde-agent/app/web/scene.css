@@ -120,16 +120,74 @@ html, body {
 }
 .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
 
-/* 提示条 */
+/* 提示条：置于机位条下方，避免与视角按钮重叠 */
 .toast {
-  position: fixed; left: 50%; top: 70px; transform: translateX(-50%);
+  position: fixed; left: 50%; top: 116px; transform: translateX(-50%);
   padding: 8px 14px; border-radius: 8px; background: rgba(248, 81, 73, .16);
   border: 1px solid rgba(248, 81, 73, .5); color: #ffd7d3; font-size: 12.5px;
   opacity: 0; pointer-events: none; transition: .2s; z-index: 20;
 }
+.toast.ok { background: rgba(63, 185, 80, .16); border-color: rgba(63, 185, 80, .5); color: #d7f5dd; }
 .toast.show { opacity: 1; }
+
+/* 机位预设条 */
+.views {
+  position: fixed; left: 50%; top: 64px; transform: translateX(-50%);
+  display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--panel); z-index: 10;
+}
+.views button {
+  padding: 5px 11px; border: 0; border-radius: 7px; cursor: pointer;
+  background: transparent; color: var(--muted); font-size: 12px;
+}
+.views button:hover { color: var(--ink); background: rgba(255, 255, 255, .06); }
+.views button.on { background: rgba(63, 185, 80, .16); color: #d7f5dd; }
+
+/* 顶栏按钮化的 chip */
+.chip.as-btn { cursor: pointer; background: rgba(255, 255, 255, .03); font: inherit; }
+.chip.as-btn:hover { color: var(--ink); border-color: rgba(255, 255, 255, .25); }
+
+/* 处置表单 */
+.dispose {
+  display: flex; flex-direction: column; gap: 8px;
+  border: 1px solid rgba(248, 81, 73, .45); border-radius: 10px;
+  padding: 12px; background: rgba(248, 81, 73, .07);
+}
+.dispose[hidden] { display: none; }
+.dispose .d-target { margin: 0; font-size: 12.5px; color: #ffd7d3; }
+.dispose .field { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--muted); }
+.dispose .input {
+  width: 100%; padding: 7px 9px; border-radius: 7px; font: inherit; font-size: 12.5px;
+  border: 1px solid var(--line); background: rgba(0, 0, 0, .3); color: var(--ink);
+}
+.dispose select {
+  width: 100%; padding: 7px 9px; border-radius: 7px; font: inherit; font-size: 12.5px;
+  border: 1px solid var(--line); background: rgba(0, 0, 0, .3); color: var(--ink);
+}
+.dispose .row2 { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.dispose .btn { padding: 8px 10px; }
+
+/* 判定卡状态补充 */
+.verdict .explain.fallback { border-left-color: var(--danger); background: rgba(248, 81, 73, .08); }
+.verdict .explain.rules { border-left-color: var(--muted); background: rgba(255, 255, 255, .04); }
+.verdict .meta.done { color: #9fe6b0; }
+
+/* 回放进度 */
+.replay-hint { margin: 0; font-size: 11px; color: var(--muted); text-align: center; }
+.replay-hint b { color: var(--ink); font-weight: 600; }
+
+/* 收起两侧面板：只留三维画面 */
+body.hide-panels .panel, body.hide-panels .legend { display: none; }
 
 @media (max-width: 1180px) {
   .panel { width: 236px; }
   .panel.right { width: 268px; }
+}
+
+@media (max-width: 900px) {
+  .panel { width: calc(50% - 24px); max-height: 40vh; bottom: auto; }
+  .panel.right { left: 18px; right: 18px; top: auto; bottom: 18px; width: auto; max-height: 46vh; }
+  .legend { display: none; }
+  .views { top: 60px; }
+  .topbar h1, .topbar .wh { display: none; }
 }

@@ -1,10 +1,28 @@
 // 前端入口：零构建原生 JS，所有数据来自 /v1 接口
 const $ = (sel) => document.querySelector(sel);                 // 选择器简写
+const KEY_TOKEN = "fde.token";                                  // 登录令牌存储键
+const KEY_USER = "fde.user";                                    // 登录用户存储键
 const state = { role: "engineer", view: "overview", taskId: "", wikiMode: "user", slug: "", decisionId: "" }; // 页面状态
 
-// 统一请求：自动带 X-Role，统一解析 {ok,data,error}
+// 读取登录令牌：登录态的唯一凭据，缺失即需重新登录
+function getToken() {
+  return localStorage.getItem(KEY_TOKEN) || "";                  // 无令牌返回空串
+}
+
+// 清理登录态并回到登录页
+function redirectToLogin() {
+  localStorage.removeItem(KEY_TOKEN);                            // 清令牌
+  localStorage.removeItem(KEY_USER);                             // 清用户信息
+  if (!location.pathname.endsWith("/login.html")) {               // 避免登录页自我跳转
+    location.replace("./login.html");                             // 跳转登录
+  }
+}
+
+// 统一请求：优先带登录令牌，演示模式同时保留 X-Role，统一解析 {ok,data,error}
 async function api(path, options = {}) {
   const headers = Object.assign({ "X-Role": state.role }, options.headers || {}); // 角色走请求头
+  const token = getToken();                                                      // 取令牌
+  if (token) headers["Authorization"] = "Bearer " + token;                       // 有登录态则优先用令牌
   if (options.body) headers["Content-Type"] = "application/json";                 // 有体才设类型
   const resp = await fetch("/v1" + path, {                             // 拼接前缀
     method: options.method || "GET",                                   // 默认 GET
@@ -13,6 +31,7 @@ async function api(path, options = {}) {
   });
   const payload = await resp.json().catch(() => ({ ok: false, error: { code: "E_PARSE", msg: "响应不是 JSON" } })); // 容错
   if (!payload.ok) {                                                   // 业务失败
+    if (resp.status === 401) redirectToLogin();                        // 会话过期直接回登录页
     const err = new Error(payload.error?.msg || "请求失败");            // 组装错误
     err.code = payload.error?.code || "E_UNKNOWN";                     // 错误码
     err.status = resp.status;                                          // HTTP 状态
@@ -335,5 +354,45 @@ $("#btn-x-metrics").onclick = loadExec;                                   // 刷
 $("#btn-x-accept").onclick = () => dispose("accept");                     // 采纳
 $("#btn-x-override").onclick = () => dispose("override");                 // 覆盖闭环
 
-applyScene("similar");                                                    // 默认高亮「相似包装」
-switchView("overview");                                                   // 默认进入概览
+// 登录门禁：有令牌则用会话角色接管界面，无令牌回登录页（离线演示包除外）
+function bootAuth() {
+  const token = getToken();                                            // 取令牌
+  // 原因：静态演示包没有后端，无法登录，mock.js 会置位 FDE_STATIC_DEMO 跳过门禁
+  if (!token && !window.FDE_STATIC_DEMO) {                             // 未登录
+    location.replace("./login.html");                                  // 回登录页
+    return false;                                                      // 通知调用方停止加载
+  }
+  const raw = localStorage.getItem(KEY_USER);                          // 用户信息
+  const chip = $("#user-chip");                                        // 用户标签
+  const logout = $("#btn-logout");                                     // 退出按钮
+  if (token) {                                                         // 已登录
+    logout.hidden = false;                                             // 显示退出
+    $("#role").disabled = true;                                        // 角色由会话决定，避免误切换
+    $("#role-field").title = "角色由登录账号绑定，如需切换请退出后换账号登录";   // 说明原因
+  }
+  if (raw) {                                                           // 有缓存的用户信息
+    try {
+      const user = JSON.parse(raw);                                    // 解析
+      chip.textContent = user.display_name + " · " + user.role;        // 展示
+      chip.hidden = false;                                             // 显示
+      if (user.role) { state.role = user.role; $("#role").value = user.role; }   // 同步角色
+    } catch (err) {
+      localStorage.removeItem(KEY_USER);                               // 缓存损坏则清理
+    }
+  }
+  return true;                                                         // 允许继续
+}
+
+$("#btn-logout").onclick = async () => {                               // 退出登录
+  try {
+    await api("/auth/logout", { method: "POST" });                     // 服务端销毁令牌
+  } catch (err) {
+    // 原因：网络或令牌已失效都不该卡住用户，本地清理后同样能退出
+  }
+  redirectToLogin();                                                   // 清本地并回登录页
+};
+
+if (bootAuth()) {                                                      // 门禁通过才加载数据
+  applyScene("similar");                                               // 默认高亮「相似包装」
+  switchView("overview");                                              // 默认进入概览
+}

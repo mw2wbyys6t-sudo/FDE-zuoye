@@ -6,6 +6,8 @@ from app.errors import (                        # 只做再导出，避免出现
     E_NO_EVIDENCE,                              # 无证据
     E_BOUNDARY,                                 # 越界
     E_PERM,                                     # 权限
+    E_UNAUTHORIZED,                             # 未登录/令牌失效
+    E_LOCKED,                                   # 登录冷却
     E_MODEL_UNAVAILABLE,                        # 模型不可用
     E_TIMEOUT,                                  # 超时
     E_HUMAN_REQUIRED,                           # 需人工

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登录 · FDE Agent Console</title>
+<link rel="stylesheet" href="login.css">
+</head>
+<body>
+<main class="login">
+  <section class="panel brand-panel">
+    <div class="brand"><span class="dot"></span><span>FDE Console</span></div>
+    <h1>仓内拣选与装车核验</h1>
+    <p class="sub">远川物流 · 宁波北仑仓 | 错发防控智能体现场控制台</p>
+    <ul class="points">
+      <li><b>判定不交给模型</b><span>规则给出 pass / hint / hold，模型只把理由说成人话。</span></li>
+      <li><b>挂起必须人工闭环</b><span>接手人、原因、确认时间三要素缺一不予关闭。</span></li>
+      <li><b>全程可回放</b><span>扫码、判定、处置逐条落事件流，可整波次重放。</span></li>
+    </ul>
+    <p class="foot">演示环境 · 数据均为合成样例，不代表真实业务结果</p>
+  </section>
+
+  <section class="panel form-panel">
+    <h2>账号登录</h2>
+    <p class="tip" id="auth-tip">请使用下方演示账号登录，口令见账号卡片。</p>
+    <form id="login-form" autocomplete="off">
+      <label class="field"><span>账号</span>
+        <input id="username" name="username" placeholder="inspector" required>
+      </label>
+      <label class="field"><span>口令</span>
+        <input id="password" name="password" type="password" placeholder="请输入口令" required>
+      </label>
+      <p class="error" id="login-error" hidden></p>
+      <button class="btn primary" id="btn-login" type="submit">登录</button>
+    </form>
+
+    <div class="demo">
+      <div class="demo-head"><span>演示账号</span><span class="hint">点击自动填入</span></div>
+      <div class="accounts" id="accounts"></div>
+    </div>
+    <p class="foot">接口返回统一结构 {ok,data,error}；令牌保存在本机浏览器，退出即销毁。</p>
+  </section>
+</main>
+<script src="login.js"></script>
+</body>
+</html>

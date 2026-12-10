@@ -3,6 +3,7 @@
 
 from pathlib import Path                                    # 路径
 from app.api.auth import make_role_dependency               # 角色依赖
+from app.auth.service import SessionStore                    # 会话表
 from app.config import load_config, get                     # 配置
 from app.harness.trace import TraceWriter                    # 追踪
 from app.knowledge.store import KnowledgeStore               # 知识库
@@ -13,7 +14,8 @@ from app.wiki.service import WikiService                     # Wiki 服务
 from app.wiki.store import WikiStore                         # Wiki 存储
 
 CONFIG = load_config()                                      # 加载配置
-ROLE_DEP = make_role_dependency(CONFIG)                     # 角色依赖
+SESSIONS = SessionStore(CONFIG)                             # 登录会话单例（进程内）
+ROLE_DEP = make_role_dependency(CONFIG, SESSIONS)           # 角色依赖：令牌优先，兼容 X-Role
 TRACE = TraceWriter(get(CONFIG, "app.trace_dir", "./var/trace"),
                     store_raw=bool(get(CONFIG, "trace.store_raw", True)),
                     max_raw_chars=int(get(CONFIG, "trace.max_raw_chars", 2000)))   # 追踪单例

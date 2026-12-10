@@ -1,26 +1,49 @@
 // 三维仿真场景：后端下发样本与判定，前端只负责渲染与交互
 // 依赖：three.min.js（r128 UMD）、OrbitControls.js，均为本地文件，离线可用
 
-const ROLE = "engineer";                                   // 演示角色：工程角色可扫码
+const KEY_TOKEN = "fde.token";                             // 与控制台共用的令牌键
+const KEY_USER = "fde.user";                               // 与控制台共用的用户键
+// 登录门禁：三维页直连后端接口，未登录直接回登录页，避免渲染出空场景
+if (!localStorage.getItem(KEY_TOKEN)) {                    // 无令牌
+  location.replace("./login.html");                        // 跳登录
+  throw new Error("未登录，已跳转登录页");                   // 中止本脚本后续初始化
+}
+// 角色取自登录账号：令牌角色由服务端判定，这里只用于请求头兜底与按钮态
+const USER = (() => {
+  try { return JSON.parse(localStorage.getItem(KEY_USER) || "{}"); } catch (e) { return {}; }
+})();
+const ROLE = USER.role || "engineer";                      // 缺省按工程角色请求，服务端以令牌为准
 const $ = (sel) => document.querySelector(sel);            // 选择器简写
 const state = {                                            // 页面状态
   cases: [], boxes: [], model: null, running: false,       // 样本、箱子、模型信息、运行锁
   stats: { total: 0, pass: 0, hint: 0, hold: 0, llm: 0, sumMs: 0 },   // 统计
   scanned: {},                                             // biz_id -> 判定结果
-  dock: { ok: 0, hold: 0 },                                // 装车口与异常区的落位计数
+  dock: { ok: 0, hold: 0, disposed: 0 },                   // 装车口 / 异常区 / 已处置区的落位计数
+  held: 0, closed: 0,                                      // 挂起数与已闭环数，用于闭环率
+  active: null,                                            // 当前待处置的箱子
+  replay: { running: false, paused: false, abort: false }, // 回放状态
+  camTween: null,                                          // 相机动画
 };
 
 /* ------------------------------------------------------------------ 接口层 */
 
-// 统一请求：自动带 X-Role，解析 {ok,data,error}，把后端错误原文抛给界面
+// 统一请求：优先带登录令牌，解析 {ok,data,error}，把后端错误原文抛给界面
 async function api(path, options = {}) {
-  const headers = Object.assign({ "X-Role": ROLE }, options.headers || {});   // 角色走请求头
+  const headers = Object.assign({ "X-Role": ROLE }, options.headers || {});   // 角色走请求头兜底
+  const token = localStorage.getItem(KEY_TOKEN);                            // 取登录令牌
+  if (token) headers["Authorization"] = "Bearer " + token;                   // 有令牌则以令牌身份为准
   if (options.body) headers["Content-Type"] = "application/json";            // 有体才设类型
   const resp = await fetch("/v1" + path, {
     method: options.method || "GET",
     headers,
     body: options.body ? JSON.stringify(options.body) : undefined,
   });
+  if (resp.status === 401) {                                               // 会话过期
+    localStorage.removeItem(KEY_TOKEN);                                    // 清令牌
+    localStorage.removeItem(KEY_USER);                                     // 清用户
+    location.replace("./login.html");                                      // 回登录页
+    throw new Error("会话已过期，请重新登录");                                 // 中止当前动作
+  }
   const payload = await resp.json().catch(() => ({ ok: false, error: { code: "E_PARSE", msg: "响应不是 JSON" } }));
   if (!payload.ok) {                                                        // 后端统一错误体
     const err = new Error(payload.error?.msg || "请求失败");                 // 保留可读原因
@@ -70,6 +93,7 @@ const PICK_X = -11.8;                                       // 拣选起点（�
 const CHECK_X = 0;                                          // 复核台（扫码位）
 const DOCK_X = 6.4;                                         // 装车口
 const EXC_Z = -5.4;                                         // 异常区 Z 偏移
+const DISPOSED_X = -7.6;                                    // 已处置区（异常区左侧）
 
 // 文本贴图：用 Canvas 画中文，避免额外字体文件
 function makeTextSprite(text, opts = {}) {
@@ -197,6 +221,7 @@ function buildZones() {
     { text: "拣选区", x: PICK_X + 2.4, z: 4.2, color: "#8ab4f8" },
     { text: "装车口", x: DOCK_X, z: LANE_Z, y: 2.6, color: "#9fe6b0" },
     { text: "异常待处置", x: 4.2, z: EXC_Z, y: 2.4, color: "#ffb4ac" },
+    { text: "已处置", x: DISPOSED_X, z: EXC_Z, y: 2.4, color: "#8fd6b4" },
   ];
   zones.forEach((z) => {
     const label = makeTextSprite(z.text, { size: 40, color: z.color, scale: 0.0095 });
@@ -221,6 +246,15 @@ function buildZones() {
   excStrip.rotation.x = -Math.PI / 2;
   excStrip.position.set(0, 0.02, EXC_Z);
   scene.add(excStrip);
+
+  // 已处置区地面色带：与异常区并排，表示该票已经人工处理完毕
+  const doneStrip = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.4, 2.6),
+    new THREE.MeshBasicMaterial({ color: 0x3fb950, transparent: true, opacity: 0.08 })
+  );
+  doneStrip.rotation.x = -Math.PI / 2;
+  doneStrip.position.set(DISPOSED_X, 0.02, EXC_Z);
+  scene.add(doneStrip);
 }
 buildZones();
 
@@ -228,6 +262,7 @@ buildZones();
 
 const BOX_SIZE = { w: 1.05, h: 0.95, d: 1.05 };             // 纸箱尺寸
 const LEVEL_COLOR = { pass: 0x2ea043, hint: 0xd29922, hold: 0xf85149 };   // 判定配色
+const DISPOSED_COLOR = 0x3d8b6a;                             // 已处置配色（偏灰的绿）
 const BASE_COLOR = 0xc8a15a;                                 // 纸箱本色
 
 // 创建一只纸箱：本体 + 贴面标签 + 悬浮 SKU 标签
@@ -294,6 +329,35 @@ function paintBox(box, level) {
 
 /* ------------------------------------------------------------------ 业务动作 */
 
+// 三类区域的落位坐标：各自错位摆放，避免多个箱子叠在一起
+function dockPosition(slot) {
+  const dx = DOCK_X + (slot % 2) * 1.45;                       // 两列
+  const dz = LANE_Z + (Math.floor(slot / 2) % 2 === 0 ? -1.25 : 1.25);   // 两排
+  return new THREE.Vector3(dx, -0.5, dz);                      // 落地
+}
+function holdPosition(slot) {
+  return new THREE.Vector3(-1.8 + slot * 1.9, -0.5, EXC_Z);    // 异常区按列排开
+}
+function disposedPosition(slot) {
+  const dx = DISPOSED_X - (slot % 2) * 1.3;                    // 已处置区两列
+  const dz = EXC_Z + (Math.floor(slot / 2) % 2 === 0 ? -0.3 : 0.8);   // 两排
+  return new THREE.Vector3(dx, -0.5, dz);
+}
+
+// 按判定等级把箱子送到对应区域
+async function placeBox(box, level) {
+  if (level === "hold") {                                      // 挂起 → 异常区，等人工
+    const slot = state.dock.hold;
+    state.dock.hold += 1;
+    state.held += 1;
+    await tweenTo(box, holdPosition(slot), 0.7);
+  } else {                                                     // 放行/提示 → 装车口
+    const slot = state.dock.ok;
+    state.dock.ok += 1;
+    await tweenTo(box, dockPosition(slot), 0.7);
+  }
+}
+
 // 把一只箱子送到复核台 → 调后端 → 按结果分流
 async function scanCase(box) {
   const item = box.userData.item;
@@ -311,19 +375,10 @@ async function scanCase(box) {
   }
   state.scanned[bizId] = data;
   const level = data.decision.level;                           // pass / hint / hold
+  box.userData.level = level;                                  // 供点击时判断是否需要处置
+  box.userData.data = data;                                    // 回看判定与解释
   paintBox(box, level);
-
-  if (level === "hold") {                                      // 挂起 → 异常区，按列排开并落到地面
-    const slot = state.dock.hold;
-    state.dock.hold += 1;
-    await tweenTo(box, new THREE.Vector3(-1.8 + slot * 1.9, -0.5, EXC_Z), 0.7);
-  } else {                                                     // 放行/提示 → 装车口，两列错位、落地
-    const slot = state.dock.ok;
-    state.dock.ok += 1;
-    const dx = DOCK_X + (slot % 2) * 1.45;
-    const dz = LANE_Z + (Math.floor(slot / 2) % 2 === 0 ? -1.25 : 1.25);
-    await tweenTo(box, new THREE.Vector3(dx, -0.5, dz), 0.7);
-  }
+  await placeBox(box, level);                                  // 按等级分流落位
 
   updateVerdict(data);                                         // 右侧判定卡
   pushLog(bizId, `${level.toUpperCase()} · ${data.explain.source} · ${data.elapsed_ms}ms`);
@@ -349,17 +404,171 @@ async function runWave() {
 function resetScene() {
   state.scanned = {};
   state.stats = { total: 0, pass: 0, hint: 0, hold: 0, llm: 0, sumMs: 0 };
-  state.dock = { ok: 0, hold: 0 };                             // 落位计数复位
+  state.dock = { ok: 0, hold: 0, disposed: 0 };                 // 落位计数复位
+  state.held = 0;
+  state.closed = 0;
+  state.active = null;
   tweens.length = 0;
   state.boxes.forEach((box) => {
     box.position.copy(box.userData.home);
     box.rotation.y = 0;
+    box.userData.level = "";                                    // 清掉判定，允许重新扫码
+    box.userData.data = null;
+    box.userData.disposed = false;
+    if (box.userData.doneTag) { box.remove(box.userData.doneTag); box.userData.doneTag = null; }
     paintBox(box, "");
   });
   updateStats(null);
   document.querySelectorAll(".case").forEach((el) => { el.className = "case"; el.querySelector(".st").textContent = "待检"; });
   $("#verdict").replaceChildren(...verdictPlaceholder());
   $("#log").replaceChildren();
+  $("#dispose").hidden = true;
+  $("#k-replay").textContent = "0/0";
+}
+
+/* ------------------------------------------------------------------ 处置闭环 */
+
+// 打开处置表单：只对已判定为挂起且尚未处置的票生效
+function openDispose(box) {
+  const data = box.userData.data;
+  if (!data || box.userData.level !== "hold" || box.userData.disposed) return;
+  state.active = box;
+  updateVerdict(data);                                                             // 判定卡切到待处置这票
+  $("#d-target").textContent = `${data.biz_id} · ${data.sku} · 需 ${data.decision.human_role || "值班岗"} 处置`;
+  $("#d-reason").value = ((data.decision.reasons || [])[0] || {}).message || "";   // 预填规则原话
+  if (!$("#d-operator").value) $("#d-operator").value = "王班长";                  // 演示默认接手人
+  $("#dispose").hidden = false;
+  $("#d-operator").focus();
+}
+
+function closeDispose() {                                       // 关闭处置表单
+  state.active = null;
+  $("#dispose").hidden = true;
+}
+
+// 标记已处置：换色 + 加“已处置”标签 + 移到已处置区
+async function markDisposed(box, disposition) {
+  box.userData.disposed = true;
+  const body = box.userData.body;
+  body.material.color.setHex(DISPOSED_COLOR);                   // 用偏灰的绿表示已处理
+  body.material.emissive = new THREE.Color(DISPOSED_COLOR);
+  body.material.emissiveIntensity = 0.15;
+  if (!box.userData.doneTag) {                                  // 只加一次标签
+    const tag = makeTextSprite("已处置", { size: 32, color: "#9fe6b0", scale: 0.0085 });
+    tag.position.set(0, 0.66 + BOX_SIZE.h + 0.62, 0);
+    box.add(tag);
+    box.userData.doneTag = tag;
+  }
+  const slot = state.dock.disposed;
+  state.dock.disposed += 1;
+  await tweenTo(box, disposedPosition(slot), 0.7);
+  return disposition;
+}
+
+// 在判定卡上追加一条处置结果
+function appendDisposedLine(disposition) {
+  const tip = document.createElement("div");
+  tip.className = "meta done";
+  const action = { accept: "采纳提示", override: "覆盖放行", return: "退回拣选" }[disposition.action] || disposition.action;
+  tip.textContent = `已处置 · ${action} · ${disposition.operator} · ${new Date().toLocaleTimeString("zh-CN", { hour12: false })}`;
+  $("#verdict").appendChild(tip);
+}
+
+// 提交处置：走后端 /v1/demo/dispose，挂起单三要素由后端校验
+async function submitDispose(event) {
+  event.preventDefault();
+  const box = state.active;
+  if (!box) return;
+  const data = box.userData.data;
+  const body = {
+    biz_id: data.biz_id,
+    action: $("#d-action").value,
+    operator: $("#d-operator").value.trim(),
+    reason: $("#d-reason").value.trim(),
+  };
+  if (!body.operator || !body.reason) { toast("处置需填写接手人与原因"); return; }
+  $("#btn-d-submit").disabled = true;
+  try {
+    const res = await api("/demo/dispose", { method: "POST", body });
+    state.closed += 1;                                          // 闭环计数
+    await markDisposed(box, res.disposition);
+    pushLog(data.biz_id, `处置 ${body.action} · ${body.operator}`);
+    markCaseRow(data.biz_id, "hold", "已处置");
+    updateStats(null);
+    updateVerdict(data);                                        // 判定卡切到被处置的这票
+    appendDisposedLine(res.disposition);
+    closeDispose();
+    toast("已记录处置，闭环率已更新", "ok");
+  } catch (err) {
+    toast(`处置失败：${err.message}`);
+  } finally {
+    $("#btn-d-submit").disabled = false;
+  }
+}
+
+/* ------------------------------------------------------------------ 波次回放 */
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function waitIfPaused() {                                 // 暂停时挂起，停止时立即返回
+  while (state.replay.paused && !state.replay.abort) await sleep(120);
+}
+
+function setReplayUI(running, paused) {
+  $("#btn-replay").textContent = running ? (paused ? "继续回放" : "暂停回放") : "回放最近波次";
+  $("#btn-reset").textContent = running ? "停止回放" : "重置场景";
+  $("#btn-run").disabled = running;
+}
+
+// 按事件流回放最近一票一轮：只重放已记录结果，不再调用判定与模型
+async function replayWave() {
+  if (state.replay.running) {                                   // 运行中点击 = 暂停/继续
+    state.replay.paused = !state.replay.paused;
+    setReplayUI(true, state.replay.paused);
+    return;
+  }
+  if (state.running) return;
+  let data;
+  try {
+    data = await api("/demo/events");                           // 后端按票汇总最近判定
+  } catch (err) {
+    toast(`回放数据读取失败：${err.message}`);
+    return;
+  }
+  const items = (data.items || []).slice(-state.boxes.length);  // 最多回放一整轮
+  if (!items.length) { toast("还没有可回放的判定，请先运行一次波次"); return; }
+  resetScene();
+  state.replay = { running: true, paused: false, abort: false };
+  setReplayUI(true, false);
+  for (let i = 0; i < items.length; i += 1) {
+    if (state.replay.abort) break;
+    await waitIfPaused();
+    if (state.replay.abort) break;
+    const item = items[i];
+    const box = state.boxes.find((b) => b.userData.item.biz_id === item.biz_id);
+    if (!box) continue;
+    $("#k-replay").textContent = `${i + 1}/${items.length}`;
+    await tweenTo(box, new THREE.Vector3(CHECK_X, 0, LANE_Z), 0.7);   // 过复核台
+    paintBox(box, item.level);                                  // 按历史结果上色
+    box.userData.level = item.level;
+    markCaseRow(item.biz_id, item.level, `回放 ${item.level}`);
+    pushLog(item.biz_id, `回放 ${String(item.level).toUpperCase()} · ${String(item.at).slice(11, 19)}`);
+    await placeBox(box, item.level);
+    state.stats.total += 1;                                     // 回放同样计数，让统计与画面一致
+    state.stats[item.level] = (state.stats[item.level] || 0) + 1;
+    if (item.disposition) {
+      state.closed += 1;
+      await markDisposed(box, item.disposition);                // 历史已处置的票一并还原
+      markCaseRow(item.biz_id, "hold", "已处置");
+    }
+    updateStats(null);
+    $("#k-avg").textContent = "—";                              // 历史事件没有耗时，不冒充本轮耗时
+    await sleep(320);
+  }
+  const aborted = state.replay.abort;
+  state.replay = { running: false, paused: false, abort: false };
+  setReplayUI(false, false);
+  if (!aborted) toast("回放结束");
 }
 
 /* ------------------------------------------------------------------ 界面更新 */
@@ -392,11 +601,11 @@ function renderCases() {
 }
 
 // 标记列表行状态
-function markCaseRow(bizId, level) {
+function markCaseRow(bizId, level, text) {
   const row = document.querySelector(`.case[data-biz="${bizId}"]`);
   if (!row) return;
   row.classList.add("done-" + (level === "pass" ? "ok" : level === "hint" ? "warn" : "danger"));
-  row.querySelector(".st").textContent = { pass: "放行", hint: "提示", hold: "挂起" }[level] || level;
+  row.querySelector(".st").textContent = text || { pass: "放行", hint: "提示", hold: "挂起" }[level] || level;
 }
 
 // 判定卡占位
@@ -432,7 +641,8 @@ function updateVerdict(data) {
   meta.textContent = `规则 ${data.decision.rule_version} · 总耗时 ${data.elapsed_ms}ms · 解释 ${data.explain.latency_ms}ms（${source}）`;
 
   const explain = document.createElement("div");
-  explain.className = "explain";
+  explain.className = "explain" + (data.explain.source === "fallback" ? " fallback"
+    : data.explain.source === "rules" ? " rules" : "");         // 降级与规则模式在视觉上区分开
   explain.textContent = data.explain.text;                     // 用 textContent，避免后端文本被当成标签
 
   host.append(head, meta, explain);
@@ -453,7 +663,7 @@ function updateVerdict(data) {
   if (data.decision.requires_human) {                          // 人审提示
     const tip = document.createElement("div");
     tip.className = "meta";
-    tip.textContent = `需人工处置：${data.decision.human_role || "值班岗"}`;
+    tip.textContent = `需人工处置：${data.decision.human_role || "值班岗"} · 点击异常区红箱登记处置`;
     host.appendChild(tip);
   }
 }
@@ -489,13 +699,16 @@ function updateStats(data) {
   $("#k-hold").textContent = s.hold || 0;
   $("#k-avg").textContent = s.total ? Math.round(s.sumMs / s.total) + "ms" : "0ms";
   $("#k-llm").textContent = s.llm;
+  $("#k-closed").textContent = state.closed;                    // 已处置票数
+  $("#k-rate").textContent = state.held ? Math.round((state.closed / state.held) * 100) + "%" : "—";   // 闭环率
 }
 
-// 顶部提示条
+// 顶部提示条：kind="ok" 时用绿色成功样式，否则按告警样式显示
 let toastTimer = 0;
-function toast(text) {
+function toast(text, kind = "") {
   const el = $("#toast");
   el.textContent = text;
+  el.classList.toggle("ok", kind === "ok");
   el.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove("show"), 3600);
@@ -548,6 +761,33 @@ async function init() {
   }
 }
 
+/* ------------------------------------------------------------------ 视角预设 */
+
+const VIEWS = {                                               // 四个常用机位，键盘 1–4 对应
+  all: { pos: [12, 13.5, 19], target: [-1.5, 0.7, 0] },       // 全景
+  top: { pos: [0, 26, 0.01], target: [0, 0, 0] },             // 俯视
+  line: { pos: [-1.5, 6.2, 15.5], target: [-1.5, 0.9, 0] },   // 产线平视
+  check: { pos: [5.2, 4.6, 7.2], target: [0.4, 1.0, -1.6] },  // 复核台特写
+};
+
+function setView(name) {                                      // 平滑切换机位
+  const cfg = VIEWS[name];
+  if (!cfg) return;
+  state.camTween = {                                          // 交给渲染循环插值
+    fromPos: camera.position.clone(), toPos: new THREE.Vector3(...cfg.pos),
+    fromTarget: controls.target.clone(), toTarget: new THREE.Vector3(...cfg.target),
+    t: 0, duration: 0.7,
+  };
+  document.querySelectorAll(".views button").forEach((btn) => {
+    btn.classList.toggle("on", btn.dataset.view === name);
+  });
+}
+
+function togglePanels() {                                     // 隐藏/显示两侧面板，便于看全场景
+  const hidden = document.body.classList.toggle("hide-panels");
+  $("#btn-panels").textContent = hidden ? "显示面板" : "隐藏面板";
+}
+
 // 渲染循环：补间推进 + 渲染
 const clock = new THREE.Clock();
 function animate() {
@@ -561,11 +801,20 @@ function animate() {
     t.object3d.position.lerpVectors(t.from, t.to, ease);
     if (k >= 1) { tweens.splice(i, 1); t.onDone(); }            // 到点回调
   }
+  if (state.camTween) {                                        // 机位切换同样走缓动
+    const c = state.camTween;
+    c.t += dt / c.duration;
+    const k = Math.min(c.t, 1);
+    const ease = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    camera.position.lerpVectors(c.fromPos, c.toPos, ease);
+    controls.target.lerpVectors(c.fromTarget, c.toTarget, ease);
+    if (k >= 1) state.camTween = null;
+  }
   controls.update();
   renderer.render(scene, camera);
 }
 
-// 点击拾取：射线打到箱子就扫码
+// 点击拾取：未判定的箱子扫码；已挂起的箱子打开处置表单；已判定的回看判定卡
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 renderer.domElement.addEventListener("pointerdown", (event) => {
@@ -576,7 +825,16 @@ renderer.domElement.addEventListener("pointerdown", (event) => {
   if (!hits.length) return;
   let node = hits[0].object;
   while (node && !node.userData.item) node = node.parent;       // 向上找到箱子组
-  if (node) scanCase(node);
+  if (!node) return;
+  if (node.userData.level === "hold" && !node.userData.disposed) {
+    openDispose(node);                                          // 挂起票 → 登记处置
+    return;
+  }
+  if (node.userData.data) {                                     // 已判定 → 回看判定卡
+    updateVerdict(node.userData.data);
+    return;
+  }
+  scanCase(node);
 });
 
 window.addEventListener("resize", () => {                       // 自适应
@@ -585,11 +843,38 @@ window.addEventListener("resize", () => {                       // 自适应
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+// 停止回放：中断循环并复位场景
+function stopReplay() {
+  state.replay.abort = true;
+  state.replay.paused = false;
+  resetScene();
+  state.replay = { running: false, paused: false, abort: false };
+  setReplayUI(false, false);
+}
+
 $("#btn-run").addEventListener("click", runWave);
-$("#btn-reset").addEventListener("click", resetScene);
+$("#btn-replay").addEventListener("click", replayWave);
+$("#btn-reset").addEventListener("click", () => {
+  if (state.replay.running) { stopReplay(); toast("已停止回放"); return; }
+  resetScene();
+});
+$("#dispose").addEventListener("submit", submitDispose);
+$("#btn-d-cancel").addEventListener("click", closeDispose);
+$("#btn-panels").addEventListener("click", togglePanels);
+document.querySelectorAll(".views button").forEach((btn) => {
+  btn.addEventListener("click", () => setView(btn.dataset.view));
+});
+window.addEventListener("keydown", (event) => {
+  const tag = (event.target.tagName || "").toUpperCase();
+  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;   // 输入时不抢快捷键
+  const map = { 1: "all", 2: "top", 3: "line", 4: "check" };
+  if (map[event.key]) setView(map[event.key]);
+  if (event.key === "h" || event.key === "H") togglePanels();
+  if (event.key === "Escape") closeDispose();
+});
 
 // 暴露少量句柄，便于自动化截图与现场调视角；不参与业务逻辑
-window.__demo = { state, camera, controls };
+window.__demo = { state, camera, controls, setView, replayWave, openDispose };
 
 animate();                                                      // 先启动渲染
 init();                                                         // 再拉数据

@@ -7,6 +7,8 @@ from fastapi import Depends, FastAPI                         # 框架
 from fastapi.responses import RedirectResponse               # 根路径跳转
 from fastapi.staticfiles import StaticFiles                  # 静态文件挂载
 from app.api.auth import make_role_dependency                # 角色依赖
+from app.api.routes_auth import router as auth_router          # 登录路由
+from app.deps import SESSIONS                                  # 与路由共用同一份会话表
 from app.api.envelope import ok, fail, register_handlers     # 统一响应
 from app.api import errors as E                              # 错误码
 from app.config import load_config, get                      # 配置加载
@@ -27,10 +29,11 @@ CONFIG = load_config()                                        # 启动即加载�
 TRACE = TraceWriter(get(CONFIG, "app.trace_dir", "./var/trace"),
                     store_raw=bool(get(CONFIG, "trace.store_raw", True)),
                     max_raw_chars=int(get(CONFIG, "trace.max_raw_chars", 2000)))   # 按配置决定是否记录原文
-ROLE_DEP = make_role_dependency(CONFIG)                        # 构造角色依赖
+ROLE_DEP = make_role_dependency(CONFIG, SESSIONS)               # 构造角色依赖（令牌优先，兼容 X-Role）
 
 app = FastAPI(title="FDE Agent Harness", version="0.1.0")      # 创建应用
 register_handlers(app)                                         # 注册统一异常处理
+app.include_router(auth_router)                                # 挂载登录路由
 app.include_router(kb_router)                                  # 挂载知识库路由
 app.include_router(memory_router)                              # 挂载记忆路由
 app.include_router(wiki_router)                                # 挂载 Wiki 路由

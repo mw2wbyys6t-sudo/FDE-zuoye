@@ -40,6 +40,8 @@ body{margin:0;background:var(--bg);color:var(--text);
 .status{font-size:12px;color:var(--muted)}             /* 连接状态 */
 .status.ok{color:var(--brand-text)}                     /* 正常 */
 .status.err{color:var(--danger)}                        /* 异常 */
+.user-chip{font-size:12px;color:var(--brand-text);background:var(--brand-soft);
+  border:1px solid rgba(10,184,97,.35);border-radius:999px;padding:3px 10px} /* 当前登录用户 */
 
 /* 卡片与网格 */
 .view{display:flex;flex-direction:column;gap:16px} /* 视图容器 */

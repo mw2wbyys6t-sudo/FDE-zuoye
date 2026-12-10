@@ -1,6 +1,14 @@
 // 演示模式：拦截 /v1 请求，用内置合成数据响应；不连接任何后端
 (function () {
   const realFetch = window.fetch.bind(window);   // 先保存原始 fetch，避免被自身覆盖后递归
+  // 演示账号：与 config.yaml 的登录账号保持同名同角色，口令不校验（离线包无后端）
+  const accounts = [
+    { username: "inspector", display_name: "复核员·林岚", role: "operator" },
+    { username: "leader", display_name: "班组长·王潜", role: "safety" },
+    { username: "engineer", display_name: "工程师·朱胤陈", role: "engineer" },
+    { username: "admin", display_name: "管理员·周衡", role: "admin" },
+    { username: "viewer", display_name: "参观者·访客", role: "viewer" },
+  ];
   // 演示库：全部为合成样例，仅用于界面演示
   const db = {
     tasks: {},                                                       // 任务
@@ -74,6 +82,16 @@
     const body = opts.body ? JSON.parse(opts.body) : {};                  // 请求体
     const r = role(opts);                                                 // 角色
 
+    if (path === "/auth/accounts") return ok({ items: accounts, count: accounts.length });   // 演示账号清单
+    if (path === "/auth/login" && method === "POST") {                      // 离线登录：不校验口令
+      const acc = accounts.find((a) => a.username === (body.username || "").trim()) || accounts[2];
+      return ok({ token: "demo-token-" + acc.username, expires_at: now(), user: acc });
+    }
+    if (path === "/auth/me") {                                             // 会话回显
+      const acc = accounts[2];
+      return ok({ username: acc.username, role: acc.role, display_name: acc.display_name, expires_at: now() });
+    }
+    if (path === "/auth/logout" && method === "POST") return ok({ closed: true });   // 退出
     if (path === "/health") return ok({ status: "up", env: "demo", model_provider: "mock", trace_dir: "不适用" });
     if (path === "/kb/stats") return ok({ facts: 36, dimensions: { fact: 10, rule: 11, indicator: 5, case: 10 } });
     if (path === "/memory/stats") return ok({ total: db.mem.length, layers: { semantic: db.mem.length }, conflicts: 1 });

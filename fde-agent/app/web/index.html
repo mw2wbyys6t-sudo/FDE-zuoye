@@ -28,7 +28,7 @@
     <header class="topbar">
       <div class="crumbs" id="crumbs">概览</div>
       <div class="controls">
-        <label class="field">
+        <label class="field" id="role-field">
           <span>角色</span>
           <select id="role">
             <option value="viewer">viewer</option>
@@ -38,6 +38,8 @@
             <option value="admin">admin</option>
           </select>
         </label>
+        <span class="user-chip" id="user-chip" hidden>—</span>
+        <button class="btn" id="btn-logout" hidden>退出登录</button>
         <span class="status" id="status">连接中…</span>
       </div>
     </header>
@@ -51,8 +53,8 @@
       </div>
       <article class="card">
         <h3>快速说明</h3>
-        <p class="hint">1) 在「任务编排」新建任务并执行四步，状态停在待签核；2) 用 safety 或 admin 角色签核；3) 「知识 Wiki」管理员模式可创建、发布、回滚。</p>
-        <p class="hint">所有接口返回统一结构 {ok,data,error}；角色通过请求头 X-Role 传递，仅用于演示，生产需由网关注入。</p>
+        <p class="hint">1) 在「任务编排」新建任务并执行四步，状态停在待签核；2) 退出后用 leader 或 admin 账号登录签核；3) 「知识 Wiki」管理员模式可创建、发布、回滚。</p>
+        <p class="hint">所有接口返回统一结构 {ok,data,error}；身份由登录账号绑定，接口用 Authorization 令牌携带，角色不再由前端自行切换。</p>
       </article>
     </div>
 

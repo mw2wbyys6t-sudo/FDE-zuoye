@@ -9,9 +9,11 @@ pip install -r requirements.txt      # 安装依赖（本地已具备可跳过�
 uvicorn app.main:app --reload        # 启动服务，默认 127.0.0.1:8000
 ```
 
-打开 http://127.0.0.1:8000/ui/ 进入控制台（`/` 会自动跳转）；API 文档在 http://127.0.0.1:8000/docs 。
+打开 http://127.0.0.1:8000/ui/ 进入登录页（`/` 会自动跳转）；API 文档在 http://127.0.0.1:8000/docs 。
 
-**三维仿真**：http://127.0.0.1:8000/ui/scene.html （控制台侧边栏也有入口）。一条输送线上 6 箱待检，过复核台时由后端判定，模型只在后端解释；详见 [docs/三维仿真场景.md](docs/三维仿真场景.md)。
+**登录**：账号 `inspector / leader / engineer / admin / viewer`，口令统一为 `账号名@Fde2026`（如 `engineer@Fde2026`），登录页点演示账号卡片会自动填入。角色由账号绑定，未登录访问控制台会自动跳回登录页；令牌 120 分钟过期，退出即销毁。
+
+**三维仿真**：http://127.0.0.1:8000/ui/scene.html （控制台侧边栏也有入口）。一条输送线上 6 箱待检，过复核台时由后端判定，模型只在后端解释；点异常区红箱可登记处置闭环，点「回放最近波次」可按历史事件重走一遍。详见 [docs/三维仿真场景.md](docs/三维仿真场景.md)。
 
 接真实模型（本机 Ollama）只需三个环境变量，前端与代码都不用改：
 
@@ -23,12 +25,12 @@ set LLM_PRIMARY_MODEL=qwen2.5:3b-instruct-q4_K_M
 
 不设置时 `provider: fake`，全链路走规则文案，适合离线自测。
 
-控制台四个视图：概览（健康 / 知识库 / 记忆 / 页面）、任务编排（新建 → 执行四步 → 签核）、知识 Wiki（用户 / 管理员模式）、记忆与审计。右上角切换 `X-Role` 演示权限差异，生产环境角色须由网关注入。
+控制台四个视图：概览（健康 / 知识库 / 记忆 / 页面）、任务编排（新建 → 执行四步 → 签核）、知识 Wiki（用户 / 管理员模式）、记忆与审计。右上角显示当前登录账号，退出后可换账号登录；角色由账号绑定，生产环境身份须由网关注入。
 
 ## 自测
 
 ```bash
-pytest -q                            # 83 项单元测试（含三维仿真接口 8 项）
+pytest -q                            # 100 项单元测试（含三维仿真 15 项、登录 10 项）
 python scripts/verify_p0.py          # 10 项 Harness 端到端验证
 python scripts/verify_p1.py          # 12 项知识库验证（解析/四维/持久化/检索/权限）
 python scripts/verify_p2.py          # 18 项记忆与 Wiki 验证（分层/冲突/双模式/回滚/审计）
@@ -84,8 +86,14 @@ python scripts/check_line_comments.py   # 行注释覆盖率 ≥ 0.95
 | POST | `/v1/exec/import` | 导入现场导出 CSV，返回条数与回放指标（engineer / admin） |
 | GET | `/v1/demo/scene` | 三维仿真场景：工位、6 条样本、规则目录与模型信息 |
 | POST | `/v1/demo/scan` | 场景内扫码判定：规则结果 + 模型解释 + 耗时 |
+| GET | `/v1/demo/events` | 波次事件流：每票最近一次判定 + 对应处置，供一键回放 |
+| POST | `/v1/demo/dispose` | 场景内处置闭环：`accept / override / return` + 接手人 + 原因 |
 | POST | `/v1/demo/warmup` | 预热本地模型，避免首票冷启动 |
 | GET | `/v1/demo/llm/health` | 探测推理服务与目标模型是否就绪 |
+| POST | `/v1/auth/login` | 账号口令换会话令牌（`E_UNAUTHORIZED` / `E_LOCKED`） |
+| GET | `/v1/auth/me` | 令牌换当前用户；过期返回 401，前端自动回登录页 |
+| POST | `/v1/auth/logout` | 销毁令牌（幂等） |
+| GET | `/v1/auth/accounts` | 演示账号清单，只含账号名、展示名与角色 |
 
 `GET /v1/exec/metrics?provenance=real` 只统计真实数据；合成演示数据一律标记 `synthetic`，不得进入验收口径。
 
@@ -95,7 +103,8 @@ python scripts/check_line_comments.py   # 行注释覆盖率 ≥ 0.95
 
 ```
 app/
-  api/        统一 envelope、角色鉴权、知识库/记忆/Wiki/Agent 路由
+  api/        统一 envelope、角色鉴权、登录、知识库/记忆/Wiki/Agent 路由
+  auth/       登录会话：口令摘要校验、令牌签发与有效期、失败冷却
   agents/     A1 证据抽取、A2 冲突检测、A3 口径基线、A5 独立核验 + 契约
   domain/     Fact / Chunk / Hit 领域模型（四维 + 四档证据等级）
   deps.py     配置、追踪、知识库、记忆、Wiki 的进程内单例
@@ -105,7 +114,7 @@ app/
   orchestrator/ 任务状态机、幂等与断点续跑、人工闸门
   wiki/       页面/版本/审计模型、存储、双模式服务
   model/      模型接口、OpenAI 兼容网关、Fake、按配置装配的工厂
-  web/        零构建控制台 + Three.js 三维仿真场景（vendor 内置，离线可用）
+  web/        零构建控制台 + 登录页 + Three.js 三维仿真场景（vendor 内置，离线可用）
   config.py   配置加载（${ENV} 展开）
 scripts/      验证、入库与规范检查
 tests/        单元与接口测试
@@ -119,7 +128,7 @@ tests/        单元与接口测试
 - **P3 已实现**：A1 证据抽取（走 Runner，输出即过证据闸门）、A2 三类冲突（数值 / 完成口径 / 提示与阻断）、A3 五指标基线（缺项写 TBD 并标注证据等级）、A5 独立核验（无上游上下文）；黄金集 6 例 + FF1/FF2/FF3 门禁（实测 1.000 / 1.000 / 1.000）；`/v1/agents/*` 四个端点。
 - **P4 已实现**：A4 方案生成（固定范围 + 4 条规则草案 + 验收/停止条件/边界/待答问题，全部带事实编号）；A5 增加"文本-证据相关性"判定（字符二元组重合度，默认阈值 0.25）；编排状态机（conflicts → baseline → design → verify → 待签核），幂等复用、断点续跑、失败留痕；人工闸门强制 safety/admin 签核并记录触发原因/接手人/确认时间。
 - **P5 已实现**：追踪可选记录模型原文并支持按原文回放（FF6 结构一致）；模型故障（异常/超时/垃圾输出）统一走重试与降级，全挂时报 `E_MODEL_UNAVAILABLE`；追踪不可写时业务不中断并标记 `trace_degraded`；P95 压测脚本（本地链路 P95 ≈ 1.8ms，预算 8000ms）；三类故障演练脚本与运行手册 `docs/runbook.md`。
-- **P6 已实现（三维仿真 + 真实模型）**：Three.js 场景（货架 / 输送线 / 复核台 / 装车口 / 异常区），6 条合成样本过站判定；后端接本机 Ollama（`provider: openai_compatible`），模型只做解释、判定仍由规则给出；模型不可达自动降级并标注 `fallback`；新增 `/v1/demo/*` 四个接口与 8 条接口测试。
+- **P6 已实现（三维仿真 + 处置闭环 + 登录）**：Three.js 场景（货架 / 输送线 / 复核台 / 装车口 / 异常区 / 已处置区），6 条合成样本过站判定；后端接本机 Ollama（`provider: openai_compatible`），模型只做解释、判定仍由规则给出；模型不可达自动降级并标注 `fallback`；点红箱可登记处置（复用 `EXEC.dispose` 三要素校验）并刷新闭环率；「回放最近波次」按 `/v1/demo/events` 历史事件逐票重走，不重复调用模型；新增视角预设与快捷键、面板折叠与窄屏布局；新增登录页与会话令牌（`/v1/auth/*`），角色由账号绑定，`X-Role` 直连通道可配置关闭。后端新增 6 个接口，测试 15 项 + 登录 10 项。
 - **未实现（可选后续）**：接真实模型后的编排级整体压测、编排级整体回放、Qdrant/PG 真实故障注入。
 
 ## 约定

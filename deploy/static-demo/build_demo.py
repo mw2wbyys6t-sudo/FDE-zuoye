@@ -9,7 +9,8 @@ from pathlib import Path                                     # 路径
 ROOT = Path(__file__).resolve().parents[2]                    # 仓库根
 WEB = ROOT / "fde-agent" / "app" / "web"                      # 源前端
 MOCK = Path(__file__).resolve().parent / "mock.js"             # 演示拦截脚本
-ASSETS = ("index.html", "styles.css", "app.js")               # 必需资源
+ASSETS = ("index.html", "styles.css", "app.js",
+          "login.html", "login.css", "login.js")               # 必需资源（含登录页）
 BANNER = ('<div class="demo-banner">演示模式 · 数据为合成样例，不连接后端，'
           '不代表真实业务结果</div>')                          # 顶部横幅
 BANNER_CSS = ("\n/* 演示横幅：置于页面顶部，明确数据性质 */\n"
@@ -52,6 +53,15 @@ def build(out_dir: Path) -> int:                              # 构建
     text = css.read_text(encoding="utf-8")                      # 读取
     if ".demo-banner" not in text:                              # 避免重复
         css.write_text(text + BANNER_CSS, encoding="utf-8")      # 追加横幅样式
+
+    login = public / "login.html"                               # 登录页
+    lhtml = login.read_text(encoding="utf-8")                   # 读取
+    # 离线包也要能演示登录：mock 先于登录脚本加载，提供 /v1/auth/* 的合成响应
+    lhtml = lhtml.replace('<script src="login.js"></script>',
+                          '<script src="mock.js"></script>\n<script src="login.js"></script>')   # 注入拦截
+    lhtml = lhtml.replace("演示环境 · 数据均为合成样例，不代表真实业务结果",
+                          "离线演示包 · 任意账号口令均可进入（不校验），不代表真实业务结果")   # 文案适配
+    login.write_text(lhtml, encoding="utf-8")                    # 写回
     return len(list(public.rglob("*")))                         # 返回条目数
 
 
