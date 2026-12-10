@@ -14,23 +14,23 @@ auth:                                       # 登录与会话配置
   max_failed_attempts: 5                    # 同一账号连续失败次数上限
   lockout_seconds: 300                      # 达到上限后的冷却秒数，防口令暴力尝试
   allow_role_header: true                   # 演示与自动化测试保留 X-Role 直连通道；生产建议置 false
-  users:                                    # 演示账号，口令只存 sha256，不写明文
+  users:                                    # 演示账号：口令只存 sha256，姓名均为虚构，不对应任何真实人员
     - username: inspector                   # 复核员：现场扫码与处置
       password_sha256: faffc78220d868b3e409175b19e0113e5644dee609eddf59e521bb719c5d2fce
       role: operator
-      display_name: 复核员·林岚
+      display_name: 复核员·陈小满
     - username: leader                      # 波次班组长：签核与人工处置
       password_sha256: ff12157c3e8936df0d7625f3d627002bdc51d6be82142a1424d5b7dec97083d6
       role: safety
-      display_name: 班组长·王潜
+      display_name: 班组长·方一舟
     - username: engineer                    # 算法工程：查看编排与仿真
       password_sha256: c3227faebc882a3b973a70297699064e9f1fe2823da98dde406d98eb78c8a615
       role: engineer
-      display_name: 工程师·朱胤陈
+      display_name: 工程师·林知远
     - username: admin                       # 管理员：知识 Wiki 写权限
       password_sha256: 4ca9b400e1e48193e064b2aa6c97c84bb569c71eb524f57802c8933cc51f37ea
       role: admin
-      display_name: 管理员·周衡
+      display_name: 管理员·吴清和
     - username: viewer                      # 参观账号：只读
       password_sha256: d9e3d359bce21e5e3c4feb2ae2fca310449aab06a35ffc05c8e09ed30f892715
       role: viewer

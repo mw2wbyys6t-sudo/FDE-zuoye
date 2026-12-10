@@ -436,7 +436,7 @@ function openDispose(box) {
   updateVerdict(data);                                                             // 判定卡切到待处置这票
   $("#d-target").textContent = `${data.biz_id} · ${data.sku} · 需 ${data.decision.human_role || "值班岗"} 处置`;
   $("#d-reason").value = ((data.decision.reasons || [])[0] || {}).message || "";   // 预填规则原话
-  if (!$("#d-operator").value) $("#d-operator").value = "王班长";                  // 演示默认接手人
+  if (!$("#d-operator").value) $("#d-operator").value = "值班组长";                  // 演示默认接手人（岗位，不用真人姓名）
   $("#dispose").hidden = false;
   $("#d-operator").focus();
 }

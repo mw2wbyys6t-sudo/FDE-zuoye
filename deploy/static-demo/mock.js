@@ -3,10 +3,10 @@
   const realFetch = window.fetch.bind(window);   // 先保存原始 fetch，避免被自身覆盖后递归
   // 演示账号：与 config.yaml 的登录账号保持同名同角色，口令不校验（离线包无后端）
   const accounts = [
-    { username: "inspector", display_name: "复核员·林岚", role: "operator" },
-    { username: "leader", display_name: "班组长·王潜", role: "safety" },
-    { username: "engineer", display_name: "工程师·朱胤陈", role: "engineer" },
-    { username: "admin", display_name: "管理员·周衡", role: "admin" },
+    { username: "inspector", display_name: "复核员·陈小满", role: "operator" },
+    { username: "leader", display_name: "班组长·方一舟", role: "safety" },
+    { username: "engineer", display_name: "工程师·林知远", role: "engineer" },
+    { username: "admin", display_name: "管理员·吴清和", role: "admin" },
     { username: "viewer", display_name: "参观者·访客", role: "viewer" },
   ];
   // 演示库：全部为合成样例，仅用于界面演示

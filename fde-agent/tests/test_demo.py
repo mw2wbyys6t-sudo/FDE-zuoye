@@ -155,7 +155,7 @@ def test_dispose_requires_scan_first():                           # 未扫码
     失败行为：断言失败即测试失败。
     """
     resp = client.post("/v1/demo/dispose", headers=HEAD,
-                       json={"biz_id": "W26-1006", "action": "accept", "operator": "王潜", "reason": "核对"})
+                       json={"biz_id": "W26-1006", "action": "accept", "operator": "方一舟", "reason": "核对"})
     # 说明：事件流是进程内持久化文件，若历史轮次已扫过该票则会走到成功分支，此时断言成功也不算错
     assert resp.status_code in (200, 400)
     if resp.status_code == 400:
@@ -170,7 +170,7 @@ def test_dispose_unknown_biz_returns_404():                       # 编号不存
     失败行为：断言失败即测试失败。
     """
     resp = client.post("/v1/demo/dispose", headers=HEAD,
-                       json={"biz_id": "W99-9999", "action": "accept", "operator": "王潜", "reason": "核对"})
+                       json={"biz_id": "W99-9999", "action": "accept", "operator": "方一舟", "reason": "核对"})
     assert resp.status_code == 404                                          # 未找到
 
 
@@ -184,14 +184,14 @@ def test_dispose_closes_hold_and_reflects_in_events():            # 闭环
     client.post("/v1/demo/scan", headers=HEAD, json={"biz_id": "W26-1003"})    # 取消单挂起
     resp = client.post("/v1/demo/dispose", headers=HEAD,
                        json={"biz_id": "W26-1003", "action": "accept",
-                             "operator": "王潜", "reason": "已与波次计划员核对"})
+                             "operator": "方一舟", "reason": "已与波次计划员核对"})
     assert resp.status_code == 200                                          # 成功
     record = resp.json()["data"]["disposition"]
     assert record["closed"] is True                                          # 已闭环
     assert record["confirmed_at"]                                            # 后端打了确认时间
     items = client.get("/v1/demo/events", headers=HEAD).json()["data"]["items"]
     target = [i for i in items if i["biz_id"] == "W26-1003"][0]               # 取该票
-    assert target["disposition"]["operator"] == "王潜"                        # 处置人回显
+    assert target["disposition"]["operator"] == "方一舟"                        # 处置人回显
     assert target["disposition"]["action"] == "accept"                        # 动作回显
 
 
