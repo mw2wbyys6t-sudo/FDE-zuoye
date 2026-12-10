@@ -40,6 +40,8 @@ python scripts/verify_p5.py          # 11 项交付验证（回放/P95/故障演
 python scripts/verify_p6.py          # 12 项前端验证（静态审查/挂载/角色权限对齐）
 python scripts/verify_p7.py          # 18 项执行层验证（四规则/三要素/指标/接口权限）
 python scripts/verify_p8.py          # 10 项接入验证（格式/回放门禁/来源隔离）
+python scripts/bench_p95.py           # 单步 P95 压测（Fake 模型，预算 8000ms）
+python scripts/bench_orchestrator.py --rounds 20   # 编排级压测 + 整体回放（四步状态机 + 签核）
 python scripts/replay_csv.py --csv data/sample/picking_sample.csv   # 历史回放评估
 python scripts/eval_run.py --suite all   # 黄金集：FF1/FF2/FF3 门禁
 python scripts/replay_check.py --trace var/trace/<id>.jsonl   # 单次回放
@@ -128,8 +130,8 @@ tests/        单元与接口测试
 - **P3 已实现**：A1 证据抽取（走 Runner，输出即过证据闸门）、A2 三类冲突（数值 / 完成口径 / 提示与阻断）、A3 五指标基线（缺项写 TBD 并标注证据等级）、A5 独立核验（无上游上下文）；黄金集 6 例 + FF1/FF2/FF3 门禁（实测 1.000 / 1.000 / 1.000）；`/v1/agents/*` 四个端点。
 - **P4 已实现**：A4 方案生成（固定范围 + 4 条规则草案 + 验收/停止条件/边界/待答问题，全部带事实编号）；A5 增加"文本-证据相关性"判定（字符二元组重合度，默认阈值 0.25）；编排状态机（conflicts → baseline → design → verify → 待签核），幂等复用、断点续跑、失败留痕；人工闸门强制 safety/admin 签核并记录触发原因/接手人/确认时间。
 - **P5 已实现**：追踪可选记录模型原文并支持按原文回放（FF6 结构一致）；模型故障（异常/超时/垃圾输出）统一走重试与降级，全挂时报 `E_MODEL_UNAVAILABLE`；追踪不可写时业务不中断并标记 `trace_degraded`；P95 压测脚本（本地链路 P95 ≈ 1.8ms，预算 8000ms）；三类故障演练脚本与运行手册 `docs/runbook.md`。
-- **P6 已实现（三维仿真 + 处置闭环 + 登录）**：Three.js 场景（货架 / 输送线 / 复核台 / 装车口 / 异常区 / 已处置区），6 条合成样本过站判定；后端接本机 Ollama（`provider: openai_compatible`），模型只做解释、判定仍由规则给出；模型不可达自动降级并标注 `fallback`；点红箱可登记处置（复用 `EXEC.dispose` 三要素校验）并刷新闭环率；「回放最近波次」按 `/v1/demo/events` 历史事件逐票重走，不重复调用模型；新增视角预设与快捷键、面板折叠与窄屏布局；新增登录页与会话令牌（`/v1/auth/*`），角色由账号绑定，`X-Role` 直连通道可配置关闭。后端新增 6 个接口，测试 15 项 + 登录 10 项。
-- **未实现（可选后续）**：接真实模型后的编排级整体压测、编排级整体回放、Qdrant/PG 真实故障注入。
+- **P6 已实现（三维仿真 + 处置闭环 + 登录）**：Three.js 场景（货架 / 输送线 / 复核台 / 装车口 / 异常区 / 已处置区），6 条合成样本过站判定；后端接本机 Ollama（`provider: openai_compatible`），模型只做解释、判定仍由规则给出；模型不可达自动降级并标注 `fallback`；点红箱可登记处置（复用 `EXEC.dispose` 三要素校验）并刷新闭环率；「回放最近波次」按 `/v1/demo/events` 历史事件逐票重走，不重复调用模型；新增视角预设与快捷键、面板折叠与窄屏布局；新增登录页与会话令牌（`/v1/auth/*`），角色由账号绑定，`X-Role` 直连通道可配置关闭。后端新增 6 个接口，测试 15 项 + 登录 10 项；`scripts/bench_orchestrator.py` 压整条编排链路（实测 P50≈21ms / P95≈25ms，预算 8000ms）并做整体回放一致性校验（2/2 一致）。
+- **未实现（可选后续）**：Qdrant/PG 真实故障注入；按业务编号的跨仓批次级回放（当前回放粒度为单任务与单波次）。
 
 ## 约定
 
