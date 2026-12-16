@@ -7,6 +7,7 @@ app:                                        # 应用级配置块
   wiki_dir: ./var/wiki                      # Wiki 数据目录（页面/版本/审计）
   task_dir: ./var/tasks                     # 编排任务目录（状态与产物）
   exec_dir: ./var/exec                      # 执行层事件流目录（扫码/判定/处置）
+  wms_db: ./var/wms/report.db               # WMS 报表 SQLite（批次、库存、出库）
   allowed_roles: [viewer, operator, engineer, safety, admin]   # 允许访问的角色白名单
   roles_with_write: [admin]                 # 允许触发写类动作的角色（P0 仅占位，默认禁用写）
 auth:                                       # 登录与会话配置

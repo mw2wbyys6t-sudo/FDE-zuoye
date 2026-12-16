@@ -48,11 +48,26 @@ set LLM_PRIMARY_MODEL=qwen2.5:3b-instruct-q4_K_M
 
 首页的「北仑仓现状与试点目标」来自访谈台账：错发率 1.8%→0.5%、复核 35→20 分钟、日均 7000 行、重复复核 14 人时/日、取消延迟 12 分钟，均明确标注为访谈基线而非实时 WMS 成绩；演示事件票数也不代表今日生产。方案页展示口径冲突、分子/分母/周期、指标缺口、四条现场规则、停止条件、接入边界与证据核验，事实编号可点击查看裁剪后的业务原文（不返回受访者和来源文件名）。现场页提供最近扫码与交接记录。执行 `python -m scripts.seed_demo_wiki` 可补齐 4 篇对应作业规则，已有页面不会被覆盖。
 
+### 库存与出库报表（WMS 底座 + Harness Agent）
+
+侧边栏「库存与出库报表」提供传统 WMS/SaaS 的货物统计能力：SKU、品名、分类、库位、现有/锁定/可用/安全库存、缺货与低库存；出库行、订单、数量、取消、人工确认异常、日期趋势与异常 SKU。支持关键词/分类/风险/日期/SKU 筛选、分页、当前筛选库存 CSV 导出，以及库存/出库 CSV 导入。每次导入创建新批次，保留来源、原始文件名、行数和导入时间；出库按「单号+行号」在批次内去重，不覆盖历史批次。
+
+```bash
+python -m scripts.seed_wms_demo     # 可选：首次导入合成库存 18 行、出库 27 行；已有批次默认跳过
+```
+
+- **风险口径**：可用=现有−锁定；`out`=可用≤0；`low`=可用>0 且现有<安全库存+锁定。风险按库位行计数，SKU 数按编码去重。库存 KPI 与当前库存筛选同口径，分类分布始终按全批汇总。
+- **出库口径**：取消率=取消行数/出库明细行数；异常率=人工确认异常行数/出库明细行数。两者都不是订单错发率，也不应在未确认前随意剔除取消行或测试单。
+- **数据边界**：内置 CSV 与首次种子数据明确标记 `SYNTHETIC_DEMO`（合成演示批次）；只有通过 `/v1/wms/import/*` 导入的批次才标记 `WMS_CSV_IMPORT`。当前没有 WMS API 文档、地址与凭据，因此只支持文件导入，不宣称实时同步；报表不含成本、售价或金额。
+- **Agent 边界**：所有数字由 SQLite 聚合，模型不参与计算。诊断只能引用本批 SKU、登记过的证据路径和报表内数字；未知 SKU、非法证据路径或报表外数字会触发 `rules_fallback`，同时保留 `trace_id` 与降级原因。fake 模式也通过统一 `Runner`，记录 `prompt_version=wms-insight-v1`、schema 校验和 JSONL trace。Agent 只给排查建议，不自动改库存、取消订单或审批异常。
+- **权限**：五个合法岗位均可读取报表与导出；只有 engineer / admin 可导入。前端显隐只是体验控制，后端权限闸门独立生效。
+
 ## 自测
 
 ```bash
-pytest -q                            # 108 项单元/接口测试（含三维仿真、登录、角色面板协作字段与事实可见性）
+pytest -q                            # 119 项单元/接口测试（含 WMS 报表、Agent 证据边界、三维仿真、登录与角色权限）
 python -m scripts.seed_demo_wiki     # 可选：补齐 4 篇已发布演示作业规则（已有 slug 跳过）
+python -m scripts.seed_wms_demo      # 可选：首次导入 WMS 合成库存/出库批次（已有批次跳过）
 python scripts/verify_p0.py          # 10 项 Harness 端到端验证
 python scripts/verify_p1.py          # 12 项知识库验证（解析/四维/持久化/检索/权限）
 python scripts/verify_p2.py          # 18 项记忆与 Wiki 验证（分层/冲突/双模式/回滚/审计）
@@ -117,6 +132,12 @@ python scripts/check_line_comments.py   # 行注释覆盖率 ≥ 0.95
 | POST | `/v1/demo/dispose` | 场景内处置闭环：`accept / override / return` + 接手人 + 原因 |
 | POST | `/v1/demo/warmup` | 预热本地模型，避免首票冷启动 |
 | GET | `/v1/demo/llm/health` | 探测推理服务与目标模型是否就绪 |
+| GET | `/v1/wms/overview?date_from=&date_to=` | 库存+出库 KPI、趋势、分类与批次，供报表首屏 |
+| GET | `/v1/wms/inventory?q=&category=&risk=low\|out&limit=&offset=` | 库存聚合、分类、明细分页；KPI 与筛选同口径 |
+| GET | `/v1/wms/outbound?date_from=&date_to=&sku=&limit=&offset=` | 出库 KPI、日趋势、异常 SKU 与明细分页 |
+| POST | `/v1/wms/import/inventory`、`/v1/wms/import/outbound` | 导入 CSV 文本并建立新批次，仅 engineer / admin；错误带行号 |
+| GET | `/v1/wms/export/inventory?q=&category=&risk=` | 导出当前筛选的全部库存行（UTF-8 BOM CSV） |
+| POST | `/v1/wms/agent/insight` | Harness 报表诊断；证据/数字越界时返回规则降级与 trace |
 | POST | `/v1/auth/login` | 账号口令换会话令牌（`E_UNAUTHORIZED` / `E_LOCKED`） |
 | GET | `/v1/auth/me` | 令牌换当前用户；过期返回 401，前端自动回登录页 |
 | POST | `/v1/auth/logout` | 销毁令牌（幂等） |
@@ -140,6 +161,7 @@ app/
   memory/     分层模型、写入策略、本地存储、环境画像、Mem0 适配器
   orchestrator/ 任务状态机、幂等与断点续跑、人工闸门
   wiki/       页面/版本/审计模型、存储、双模式服务
+  wms/        库存/出库 CSV 适配、SQLite 批次报表、规则诊断与 Agent 证据校验
   model/      模型接口、OpenAI 兼容网关、Fake、按配置装配的工厂
   web/        零构建控制台 + 登录页 + Three.js 三维仿真场景（vendor 内置，离线可用）
   config.py   配置加载（${ENV} 展开）

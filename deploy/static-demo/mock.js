@@ -87,6 +87,117 @@
     history: [{ step: "verify", at: "2026-12-16T09:20:00Z" }],
   };
 
+  // ---- WMS 报表：与 data/sample 的 18 个库存行、27 个出库行一致，数字在浏览器内按筛选聚合 ----
+  const wmsInventory = (window.WMS_DEMO_DATA?.inventory || []).map((row) => ({
+    ...row, available: row.on_hand - row.locked,
+    risk: row.on_hand - row.locked <= 0 ? "out" : (row.on_hand < row.safety_stock + row.locked ? "low" : "ok"),
+  }));
+  const wmsOutbound = (window.WMS_DEMO_DATA?.outbound || []).map((row) => ({ ...row, total: 0 }));
+  const wmsInvBatch = { batch_id: "inv-demo-offline", kind: "inventory", source: "SYNTHETIC_DEMO",
+    filename: "wms_inventory_demo.csv", row_count: wmsInventory.length, created_at: "2026-12-16T13:12:27+00:00", meta: {} };
+  const wmsOutBatch = { batch_id: "out-demo-offline", kind: "outbound", source: "SYNTHETIC_DEMO",
+    filename: "wms_outbound_demo.csv", row_count: wmsOutbound.length, created_at: "2026-12-16T13:12:27+00:00", meta: {} };
+
+  function wmsKpi(rows, keys) {                                          // 对筛选后的行求和
+    const result = {};                                                   // 指标对象
+    keys.forEach((key) => { result[key] = rows.reduce((sum, row) => sum + Number(row[key] || 0), 0); });   // 空值按 0
+    return result;
+  }
+
+  function inventoryReport(params) {                                     // 库存筛选、聚合与分页
+    const q = (params.get("q") || "").trim().toLowerCase();              // 关键词
+    const category = params.get("category") || "";                       // 分类
+    const risk = params.get("risk") || "";                               // 风险
+    const filtered = wmsInventory.filter((row) => {
+      const hitQ = !q || [row.sku, row.name, row.location].some((value) => String(value).toLowerCase().includes(q));   // 三字段
+      return hitQ && (!category || row.category === category) && (!risk || row.risk === risk);   // 全部条件 AND
+    });
+    const kpis = wmsKpi(filtered, ["on_hand", "locked", "available"]);   // KPI 与筛选同口径
+    kpis.sku_count = new Set(filtered.map((row) => row.sku)).size;         // SKU 去重
+    kpis.location_rows = filtered.length;                                // 库位行
+    kpis.out_rows = filtered.filter((row) => row.risk === "out").length;   // 缺货行
+    kpis.low_rows = filtered.filter((row) => row.risk === "low").length; // 低库存行
+    kpis.available_rate = kpis.on_hand ? Number((kpis.available / kpis.on_hand).toFixed(4)) : 0;   // 可用率
+    const order = { out: 0, low: 1, ok: 2 };                              // 风险排序
+    const sorted = [...filtered].sort((a, b) => order[a.risk] - order[b.risk] || a.sku.localeCompare(b.sku));   // 紧急优先
+    const limit = Number(params.get("limit") || 50);                      // 分页大小
+    const offset = Number(params.get("offset") || 0);                    // 偏移
+    const categoryMap = new Map();                                       // 全批分类汇总，不随筛选变化
+    wmsInventory.forEach((row) => {
+      const item = categoryMap.get(row.category) || { category: row.category, skus: new Set(), on_hand: 0, available: 0 };
+      item.skus.add(row.sku); item.on_hand += row.on_hand; item.available += row.available;
+      categoryMap.set(row.category, item);
+    });
+    const categories = [...categoryMap.values()].map((row) => ({ category: row.category,
+      sku_count: row.skus.size, on_hand: row.on_hand, available: row.available }))
+      .sort((a, b) => b.on_hand - a.on_hand);                             // 现有量降序
+    return { empty: false, items: sorted.slice(offset, offset + limit), total: filtered.length,
+      kpis, categories, batch: wmsInvBatch };
+  }
+
+  function outboundReport(params) {                                      // 出库筛选、趋势与分页
+    const dateFrom = params.get("date_from") || "";                       // 开始日期
+    const dateTo = params.get("date_to") || "";                           // 结束日期
+    const sku = params.get("sku") || "";                                  // 精确 SKU
+    const filtered = wmsOutbound.filter((row) => {
+      const day = String(row.created_at).slice(0, 10);                   // 业务日期
+      return (!dateFrom || day >= dateFrom) && (!dateTo || day <= dateTo) && (!sku || row.sku === sku);   // 闭区间
+    });
+    const kpis = wmsKpi(filtered, ["qty", "cancelled", "is_error"]);       // 数量与标记求和
+    kpis.lines = filtered.length;                                         // 明细行
+    kpis.orders = new Set(filtered.map((row) => row.biz_id)).size;        // 订单去重
+    kpis.cancelled_lines = kpis.cancelled;                                // 与后端字段同名
+    kpis.error_lines = kpis.is_error;                                     // 与后端字段同名
+    kpis.cancel_rate = kpis.lines ? Number((kpis.cancelled_lines / kpis.lines).toFixed(4)) : 0;   // 取消率
+    kpis.error_rate = kpis.lines ? Number((kpis.error_lines / kpis.lines).toFixed(4)) : 0;         // 异常率
+    const trendMap = new Map();                                           // 按日聚合
+    const skuMap = new Map();                                             // 按 SKU 聚合风险
+    filtered.forEach((row) => {
+      const day = String(row.created_at).slice(0, 10);                    // 日期
+      const item = trendMap.get(day) || { day, lines: 0, qty: 0, cancelled: 0, errors: 0 };
+      item.lines += 1; item.qty += row.qty; item.cancelled += Number(row.cancelled); item.errors += Number(row.is_error);
+      trendMap.set(day, item);
+      const risk = skuMap.get(row.sku) || { sku: row.sku, lines: 0, qty: 0, cancelled: 0, errors: 0 };
+      risk.lines += 1; risk.qty += row.qty; risk.cancelled += Number(row.cancelled); risk.errors += Number(row.is_error);
+      skuMap.set(row.sku, risk);
+    });
+    const trend = [...trendMap.values()].sort((a, b) => a.day.localeCompare(b.day));   // 日期升序
+    const skuRisks = [...skuMap.values()].filter((row) => row.cancelled > 0 || row.errors > 0)
+      .sort((a, b) => b.errors - a.errors || b.cancelled - a.cancelled || b.lines - a.lines).slice(0, 8);   // 风险排序
+    const sorted = [...filtered].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)) ||
+      a.biz_id.localeCompare(b.biz_id) || a.line_id.localeCompare(b.line_id));   // 时间倒序
+    const limit = Number(params.get("limit") || 50);                      // 分页大小
+    const offset = Number(params.get("offset") || 0);                     // 偏移
+    return { empty: false, items: sorted.slice(offset, offset + limit), total: filtered.length,
+      kpis, trend, sku_risks: skuRisks, batch: wmsOutBatch };
+  }
+
+  function wmsInsight(inv, out) {                                         // 离线规则诊断，与后端结论同口径
+    const findings = [];                                                  // 发现列表
+    const low = inv.items.filter((row) => row.risk !== "ok");              // 库存风险
+    if (low.length) findings.push({ title: "库存不足与缺货需先补齐补货口径", severity: low.some((x) => x.risk === "out") ? "critical" : "warning",
+      evidence: ["inventory.kpis.out_rows", "inventory.kpis.low_rows", "inventory.items[].available"],
+      skus: [...new Set(low.map((x) => x.sku))].slice(0, 6),
+      recommendation: "先核对在途、锁定与库位实物；缺货 SKU 暂停按可用量承诺，低库存 SKU 由仓储主管确认补货优先级。", owner: "库存计划员 / 仓储主管" });
+    const errors = out.items.filter((row) => row.is_error);                // 异常行
+    const spec = [...new Set(errors.filter((x) => String(x.error_type).includes("规格")).map((x) => x.sku))].slice(0, 6);   // 规格
+    const qty = [...new Set(errors.filter((x) => String(x.error_type).includes("数量")).map((x) => x.sku))].slice(0, 6);    // 数量
+    const cancelled = [...new Set(out.items.filter((x) => x.cancelled).map((x) => x.sku))].slice(0, 6);   // 取消
+    if (spec.length) findings.push({ title: "规格错拿集中在相近包装 SKU", severity: "warning",
+      evidence: ["outbound.kpis.error_lines", "outbound.items[].error_type"], skus: spec,
+      recommendation: "核对相邻货位与包装标签，把这些 SKU 纳入 R1 规格差异提示和首件复核；不得由系统自动改库存。", owner: "复核班组长" });
+    if (qty.length) findings.push({ title: "数量类异常需要检查复核与称重环节", severity: "warning",
+      evidence: ["outbound.kpis.error_lines", "outbound.items[].qty"], skus: qty,
+      recommendation: "按单号+行号回看拣选、复核和装车数量，区分少发、多发与录入错误；先确认分母是否含取消行。", owner: "复核班组长 / 配送站长" });
+    if (cancelled.length) findings.push({ title: "取消行仍占用拣选与复核资源", severity: "info",
+      evidence: ["outbound.kpis.cancelled_lines", "outbound.kpis.cancel_rate"], skus: cancelled,
+      recommendation: "核对 OMS 取消时间与装车侧可见时间，取消单必须记录接手人、原因和确认时间；不要直接计入错发。", owner: "波次计划员" });
+    return { summary: `本批库存 ${inv.kpis.sku_count} 个 SKU，缺货库位 ${inv.kpis.out_rows} 个、低库存库位 ${inv.kpis.low_rows} 个；出库 ${out.kpis.lines} 行，人工确认异常 ${out.kpis.error_lines} 行、取消 ${out.kpis.cancelled_lines} 行。Agent 仅依据上述报表给出排查建议，不直接调整库存或审批异常。`,
+      findings, questions: ["库存快照时间与 WMS 锁定字段是否同口径？", "出库统计是否应剔除取消行与测试单？"],
+      data_quality: ["当前库存来自合成演示批次，不能作为真实补货依据。", "当前出库来自合成演示批次，错误标注仅用于演示统计。",
+        "错误率口径=人工确认异常行数/出库明细行数；取消率口径=取消行数/出库明细行数，不等同于订单错发率。"] };
+  }
+
   function metrics() {                                                   // 演示指标
     const scans = db.scans;                                              // 判定
     const holds = scans.filter((d) => d.level === "hold");                // 挂起
@@ -182,6 +293,39 @@
                  disposition: disp ? { action: disp.action, operator: disp.operator || "", reason: disp.reason || "" } : null };
       });
       return ok({ items, count: items.length });
+    }
+    if (path === "/wms/inventory" && method === "GET") return ok(inventoryReport(u.searchParams));   // 库存报表
+    if (path === "/wms/outbound" && method === "GET") return ok(outboundReport(u.searchParams));     // 出库报表
+    if (path === "/wms/overview" && method === "GET") {                    // 总览组合
+      return ok({ inventory: inventoryReport(u.searchParams), outbound: outboundReport(u.searchParams),
+        generated_by: r, currency: null, note: "报表不含金额，避免虚构成本与售价" });
+    }
+    if (path === "/wms/agent/insight" && method === "POST") {             // 离线 Agent 诊断
+      const inv = inventoryReport(new URLSearchParams({ limit: "1000" }));   // 全量库存
+      const out = outboundReport(new URLSearchParams({ limit: "1000" }));   // 全量出库
+      return ok({ ...wmsInsight(inv, out), source: "rules", trace_id: "offline-wms-trace", degraded: false,
+        note: "离线演示：规则诊断在浏览器内生成；真实 Harness trace 需运行后端" });
+    }
+    if (path.startsWith("/wms/import/") && method === "POST") {            // 静态包不能落库
+      if (!["engineer", "admin"].includes(r)) return err(403, "E_PERM", "仅工程师或管理员可导入 WMS 批次");
+      return err(400, "E_OFFLINE_READONLY", "离线演示包不能保存导入文件；请运行 FastAPI 后端后使用 CSV 导入");
+    }
+    if (path.startsWith("/wms/export/inventory") && method === "GET") {    // 离线导出当前筛选 CSV
+      const reportData = inventoryReport(u.searchParams);                 // 复用同一筛选逻辑
+      const safeText = (value) => {                                        // 防止 Excel 公式注入
+        const text = String(value ?? "");                                  // 空值转空串
+        return /^\s*[=+\-@]/.test(text) ? "'" + text : text;                // 危险前缀加文本引号
+      };
+      const escapeCsv = (value) => '"' + String(value ?? "").replace(/"/g, '""') + '"';   // 标准 CSV 转义
+      const lines = [["SKU", "品名", "分类", "库位", "现有库存", "锁定库存", "可用库存", "安全库存", "风险", "单位", "数据时间"]
+        .map(escapeCsv).join(",")];                                        // 中文表头
+      reportData.items.forEach((row) => lines.push([safeText(row.sku), safeText(row.name), safeText(row.category),
+        safeText(row.location), row.on_hand, row.locked, row.available, row.safety_stock, row.risk,
+        safeText(row.unit), safeText(row.updated_at)].map(escapeCsv).join(",")));   // 当前筛选全部行
+      const text = "\ufeff" + lines.join("\r\n");                           // BOM + Excel 友好换行
+      return { ok: true, status: 200, headers: { "Content-Type": "text/csv; charset=utf-8" },
+        blob: async () => new Blob([text], { type: "text/csv;charset=utf-8" }),
+        json: async () => ({ ok: false, error: { msg: "CSV 响应不应按 JSON 解析" } }) };   // fetch 模拟文件响应
     }
     if (path === "/health") return ok({ status: "up", env: "demo", model_provider: "mock", trace_dir: "不适用" });
     if (path === "/kb/stats") return ok({ facts: 36, dimensions: { fact: 10, rule: 11, indicator: 5, case: 10 } });

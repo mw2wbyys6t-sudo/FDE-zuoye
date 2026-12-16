@@ -38,7 +38,7 @@ def test_assets_served():                                      # 静态资源
     出参：无。
     失败行为：断言失败即测试失败。
     """
-    for name in ("styles.css", "app.js"):                       # 两个静态文件
+    for name in ("styles.css", "app.js", "report.js"):           # 控制台与 WMS 报表脚本
         resp = client.get("/ui/" + name)                        # 请求
         assert resp.status_code == 200                          # 成功
         assert len(resp.text) > 200                             # 非空
@@ -55,5 +55,6 @@ def test_ui_contains_required_views():                          # 四个视图
     for anchor in ('id="view-overview"', 'id="view-tasks"', 'id="view-wiki"',
                    'id="view-memory"', 'id="role"',
                    'id="operator-console"', 'id="safety-board"',
-                   'id="engineer-canvas"', 'id="digital-twin"'):   # 三种专属视图与孪生卡
+                   'id="engineer-canvas"', 'id="digital-twin"',
+                   'id="view-report"', 'id="wms-inv-body"'):    # 专属视图、孪生卡与 WMS 报表
         assert anchor in html                                   # 必须存在

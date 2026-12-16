@@ -2,17 +2,20 @@
 """打包静态演示版：把 app/web 与 mock.js 组装成可直接发布的 public 目录。"""
 
 import argparse                                              # 参数
+import json                                                  # 序列化 WMS 样本
 import shutil                                                # 复制
 import sys                                                   # 退出码
 from pathlib import Path                                     # 路径
 
 ROOT = Path(__file__).resolve().parents[2]                    # 仓库根
+sys.path.insert(0, str(ROOT / "fde-agent"))                   # 复用后端 CSV 校验，避免离线数字另写一套
+from app.wms.csv_import import parse_inventory, parse_outbound   # WMS 字段适配与行校验
 WEB = ROOT / "fde-agent" / "app" / "web"                      # 源前端
 MOCK = Path(__file__).resolve().parent / "mock.js"             # 演示拦截脚本
 CONTENT = Path(__file__).resolve().parent / "demo-content.js"   # 脱敏业务内容包
-ASSETS = ("index.html", "styles.css", "app.js",
+ASSETS = ("index.html", "styles.css", "app.js", "report.js",
           "login.html", "login.css", "login.js",
-          "scene.html", "scene.css", "scene.js")               # 必需资源（含登录页与数字孪生）
+          "scene.html", "scene.css", "scene.js")               # 必需资源（含 WMS 报表、登录页与数字孪生）
 BANNER = ('<div class="demo-banner">演示模式 · 数据为合成样例，不连接后端，'
           '不代表真实业务结果</div>')                          # 顶部横幅
 BANNER_CSS = ("\n/* 演示横幅：置于页面顶部，明确数据性质 */\n"
@@ -40,6 +43,13 @@ def build(out_dir: Path) -> int:                              # 构建
     if vendor.exists():
         shutil.copytree(vendor, public / "vendor")              # 保留 vendor/ 相对路径，离线可用
     shutil.copy2(MOCK, public / "mock.js")                      # 复制拦截脚本
+    sample = ROOT / "fde-agent" / "data" / "sample"             # 与真实后端共用的合成 WMS CSV
+    inv_rows = parse_inventory((sample / "wms_inventory_demo.csv").read_text(encoding="utf-8"))   # 库存
+    out_rows = parse_outbound((sample / "wms_outbound_demo.csv").read_text(encoding="utf-8"))     # 出库
+    wms_data = {"inventory": [row.model_dump() for row in inv_rows],
+                "outbound": [row.model_dump() for row in out_rows]}   # 浏览器只读样本
+    (public / "wms-demo-data.js").write_text(
+        "window.WMS_DEMO_DATA=" + json.dumps(wms_data, ensure_ascii=False) + ";\n", encoding="utf-8")   # 本地 JS，无网络请求
     if CONTENT.exists():                                       # 业务内容包（事实摘要/规则/基线）
         shutil.copy2(CONTENT, public / "demo-content.js")       # 复制
     else:                                                      # 缺内容时给出明确失败，避免空规则库上线
@@ -47,8 +57,8 @@ def build(out_dir: Path) -> int:                              # 构建
 
     index = public / "index.html"                              # 首页
     html = index.read_text(encoding="utf-8")                    # 读取
-    html = html.replace('<script src="app.js"></script>',
-                        '<script src="demo-content.js"></script>\n<script src="mock.js"></script>\n<script src="app.js"></script>')   # 内容包→mock→业务
+    html = html.replace('<script src="report.js"></script>\n<script src="app.js"></script>',
+                        '<script src="demo-content.js"></script>\n<script src="wms-demo-data.js"></script>\n<script src="mock.js"></script>\n<script src="report.js"></script>\n<script src="app.js"></script>')   # 内容包→WMS样本→mock→报表→业务
     if BANNER not in html:                                     # 避免重复插入
         html = html.replace('<div class="app">', BANNER + "\n<div class=\"app\">")   # 插入横幅
     html = html.replace("· 北仑仓拣选与装车核验</title>", "· 离线演示</title>")   # 标题标注离线演示

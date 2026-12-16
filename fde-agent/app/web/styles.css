@@ -32,7 +32,7 @@ body{margin:0;background:var(--bg);color:var(--text);
 .nav-foot a{color:#8b9096;text-decoration:none}       /* 链接样式 */
 
 /* 主区与顶栏 */
-.main{padding:0 24px 40px} /* 主区内边距 */
+.main{padding:0 24px 40px;min-width:0} /* 主区可收缩，避免宽表撑开整页导航 */
 .topbar{display:flex;align-items:center;justify-content:space-between;
   padding:16px 0;border-bottom:1px solid var(--border);margin-bottom:20px} /* 顶栏 */
 .crumbs{font-weight:600;font-size:15px} /* 当前位置 */
@@ -45,7 +45,8 @@ body{margin:0;background:var(--bg);color:var(--text);
   border:1px solid rgba(10,184,97,.35);border-radius:999px;padding:3px 10px} /* 当前登录用户 */
 
 /* 卡片与网格 */
-.view{display:flex;flex-direction:column;gap:16px} /* 视图容器 */
+.view{display:flex;flex-direction:column;gap:16px;min-width:0} /* 视图容器可收缩 */
+.view>*{min-width:0}                                /* 卡片不被内部图表/宽表的最小内容宽度撑开 */
 .view.hidden{display:none}                          /* 隐藏 */
 .role-denied{display:none!important}                /* 按角色隐藏入口/按钮，优先级高于组件 display */
 .role-banner{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
@@ -318,8 +319,8 @@ button.collab-link:hover b{color:var(--brand-text);text-decoration:underline}
 
 /* 窄屏：导航收成顶部横向，避免布局错位 */
 @media (max-width:900px){
-  .app{grid-template-columns:1fr}                      /* 单列 */
-  .nav{flex-direction:row;flex-wrap:wrap;align-items:center} /* 横向导航 */
+  .app{grid-template-columns:minmax(0,1fr)}            /* 单列且不被宽表最小内容撑开 */
+  .nav{flex-direction:row;flex-wrap:wrap;align-items:center;min-width:0} /* 横向导航可换行 */
   .nav-foot{margin-left:auto}                          /* 链接靠右 */
   .grid.cards{grid-template-columns:repeat(2,1fr)}     /* 两列指标 */
   .baseline-grid{grid-template-columns:repeat(2,1fr)}  /* 基线两列 */
@@ -333,6 +334,137 @@ button.collab-link:hover b{color:var(--brand-text);text-decoration:underline}
   .canvas-grid{grid-template-columns:1fr}              /* 画布详情单列 */
   .twin-stage{height:320px}                            /* 平板孪生高度 */
 }
+/* WMS 报表：先看 KPI 与异常，再看趋势/分类，最后筛选明细；导入与诊断置于次级区域 */
+.report-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;
+  border-top:3px solid var(--brand)}                            /* 报表标题区 */
+.report-head h3{font-size:20px;margin:3px 0 4px}               /* 页面主标题 */
+.report-eyebrow{font-size:10px;letter-spacing:.13em;color:var(--brand-text);font-weight:700} /* 业务标识 */
+.report-head-actions{align-items:center;justify-content:flex-end;flex-wrap:wrap} /* 批次与操作 */
+.report-error{margin:0;padding:10px 14px;border:1px solid rgba(232,70,58,.35);
+  background:#fff0ee;color:#8b1d14;border-radius:var(--radius);font-size:12px} /* 加载错误条 */
+.report-empty{border-style:dashed;background:#fbfcfb}          /* 无批次空态 */
+.report-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px} /* 六指标一行 */
+.report-kpi{background:var(--surface);border:1px solid var(--border);border-radius:10px;
+  padding:13px 14px;min-width:0}                               /* 指标块 */
+.report-kpi span{display:block;color:var(--muted);font-size:11px;white-space:nowrap} /* 指标名 */
+.report-kpi b{display:block;font-size:24px;line-height:1.3;margin:5px 0 3px;
+  font-variant-numeric:tabular-nums;white-space:nowrap}        /* 数字等宽 */
+.report-kpi small{display:block;color:var(--muted);font-size:10px;line-height:1.45} /* 口径 */
+.report-kpi.danger{border-top:2px solid var(--danger)}          /* 缺货/异常 */
+.report-kpi.danger b{color:#b42318}                            /* 危险数字 */
+.report-kpi.warning{border-top:2px solid #d29922}               /* 取消 */
+.report-kpi.warning b{color:#8a5a00}                            /* 警示数字 */
+.report-analytics{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,.85fr);gap:16px} /* 趋势与分类 */
+.report-analytics>*,.report-bottom>*{min-width:0}               /* 嵌套 Grid 卡片同样允许收缩 */
+.report-chart{min-height:190px;min-width:0;margin-top:8px}       /* 柱状图区限制在卡片内 */
+.report-chart-scroll{overflow-x:auto}                          /* 日期多时横向滚动 */
+.report-grid-line{stroke:rgba(23,24,26,.14);stroke-width:1}     /* 基线 */
+.report-bar{fill:#8bdcb6}                                      /* 正常柱 */
+.report-bar.has-error{fill:#e8a35c}                            /* 有异常日期柱 */
+.report-bar-group:hover .report-bar{fill:var(--brand)}          /* 悬停强调 */
+.report-bar-value{font-size:10px;fill:#42534b;font-variant-numeric:tabular-nums} /* 柱顶数值 */
+.report-axis{font-size:10px;fill:#4e5963}                       /* 日期 */
+.report-axis-sub{font-size:9px;fill:#7a828a}                    /* 行数与异常 */
+.report-risk-table{margin-top:8px;max-height:210px;overflow:auto} /* 风险 SKU 不撑高图表卡 */
+.report-risk-table .table{margin-top:0}                        /* 紧凑表 */
+.report-risk-table th{position:sticky;top:0;background:var(--surface);z-index:1} /* 表头固定 */
+.report-bars{display:flex;flex-direction:column;gap:12px;margin-top:16px} /* 分类条列表 */
+.report-cat-row{display:grid;grid-template-columns:1fr 90px 58px;gap:10px;align-items:center} /* 名称/条/数值 */
+.report-cat-row>div:first-child{display:flex;flex-direction:column;min-width:0} /* 分类文本 */
+.report-cat-row b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} /* 分类名 */
+.report-cat-row span{font-size:10px;color:var(--muted)}         /* SKU 与可用 */
+.report-cat-track{height:7px;background:var(--muted-surface);border-radius:999px;overflow:hidden} /* 轨道 */
+.report-cat-track i{display:block;height:100%;background:var(--brand);border-radius:999px} /* 占比条 */
+.report-cat-row em{font-style:normal;font-size:12px;text-align:right;font-variant-numeric:tabular-nums} /* 现有量 */
+.report-batch-meta{display:flex;flex-direction:column;gap:8px;margin-top:18px;padding-top:12px;
+  border-top:1px dashed var(--border)}                         /* 批次元数据 */
+.report-batch-meta>div{display:grid;grid-template-columns:72px auto 1fr;gap:4px 8px;align-items:center;
+  font-size:11px;color:var(--muted)}                           /* 批次行 */
+.report-batch-meta small{grid-column:2/-1;overflow-wrap:anywhere} /* 文件名与时间 */
+.report-source{display:inline-block;padding:1px 7px;border-radius:999px;font-size:10px;
+  background:var(--brand-soft);color:var(--brand-text);white-space:nowrap} /* WMS 导入 */
+.report-source.demo{background:#fff3d6;color:#765500}          /* 合成演示明显区分 */
+.report-source.real{background:#e8f6ee;color:#075e38}           /* 真实导入 */
+.report-table-card{padding-bottom:12px}                        /* 明细卡 */
+.report-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:13px} /* 页签 */
+.report-tab{appearance:none;border:0;background:transparent;padding:9px 14px;cursor:pointer;
+  font:inherit;font-size:13px;color:var(--muted);border-bottom:2px solid transparent} /* 未选中 */
+.report-tab.active{color:var(--brand-text);border-bottom-color:var(--brand);font-weight:600} /* 选中 */
+.report-filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px} /* 就近筛选 */
+.report-filters .field{flex:1 1 190px;min-width:170px}         /* 筛选字段自适应 */
+.report-filters .field span{min-width:48px}                    /* 标签宽度 */
+.report-filters .btn{flex:0 0 auto}                            /* 按钮不拉伸 */
+.report-table{min-width:900px}                                 /* 宽表在容器内横向滚动 */
+.report-table th{white-space:nowrap;position:sticky;top:0;background:var(--surface);z-index:1} /* 表头 */
+.report-table td{vertical-align:top}                           /* 多行内容顶部对齐 */
+.report-table .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap} /* 数字列 */
+.report-cell-sub{display:block;color:var(--muted);font-size:10px;max-width:230px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* 品名单独一行 */
+.report-risk{display:inline-block;padding:1px 8px;border-radius:999px;font-size:10px;white-space:nowrap} /* 风险标签 */
+.report-risk.ok{background:#edf4f0;color:#315c47}              /* 正常 */
+.report-risk.low{background:#fff1cf;color:#765500}              /* 低库存/取消 */
+.report-risk.out{background:#ffe9e7;color:#8b1d14}             /* 缺货/异常 */
+.report-danger-text{color:#b42318;font-weight:600}              /* 危险数字 */
+.report-sku-link{appearance:none;border:0;background:transparent;padding:0;color:var(--brand-text);
+  font:inherit;font-size:12px;text-decoration:underline;cursor:pointer} /* SKU 下钻 */
+.report-pager{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding-top:10px;border-top:1px solid var(--border);margin-top:8px} /* 分页 */
+.report-pager .hint{margin:0}                                  /* 页码不额外留白 */
+.report-bottom{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,.75fr);gap:16px;align-items:start} /* 诊断与导入 */
+.report-agent-meta{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:10px 0;
+  font-size:11px;color:var(--muted)}                           /* 来源与 trace */
+.report-agent-meta code{font-size:10px;background:var(--muted-surface);padding:1px 5px;border-radius:4px} /* trace 编号 */
+.report-agent-summary{font-size:13px;line-height:1.75;margin:10px 0 14px} /* 总结 */
+.report-findings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px} /* 发现卡片 */
+.report-finding{border:1px solid var(--border);border-left:3px solid #98a2ab;border-radius:8px;
+  padding:11px 12px;background:#fcfcfd;min-width:0}            /* 单条发现 */
+.report-finding.warning{border-left-color:#d29922;background:#fffdf7} /* 关注 */
+.report-finding.critical{border-left-color:var(--danger);background:#fffafa} /* 紧急 */
+.report-finding>div{display:flex;gap:7px;align-items:flex-start} /* 标签与标题 */
+.report-finding b{font-size:12px;line-height:1.5}              /* 标题 */
+.report-finding p{font-size:12px;color:#424b53;line-height:1.65;margin:7px 0} /* 建议 */
+.report-finding small{display:block;color:var(--muted);font-size:10px;line-height:1.55;margin-top:4px;
+  overflow-wrap:anywhere}                                      /* 责任与证据 */
+.report-severity{flex:0 0 auto;padding:0 6px;border-radius:4px;font-size:10px;background:#e9edf0;color:#4d5963} /* 等级 */
+.report-severity.warning{background:#fff0c7;color:#765500}     /* 关注 */
+.report-severity.critical{background:#ffe3e0;color:#8b1d14}    /* 紧急 */
+.report-evidence{font-family:Consolas,monospace;word-break:break-all} /* 证据路径 */
+.report-questions{margin-top:12px;font-size:12px;color:var(--muted)} /* 待确认问题 */
+.report-questions h4{margin:0 0 4px;color:var(--text)}          /* 标题 */
+.report-questions ul{margin:0;padding-left:18px}               /* 列表 */
+.report-quality{margin:12px 0 0;padding:10px 0 0 18px;border-top:1px dashed var(--border);
+  color:var(--muted);font-size:11px;line-height:1.65}           /* 数据质量 */
+.report-import .field{margin:10px 0}                           /* 类型选择 */
+.report-file{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted);margin:10px 0} /* 文件选择 */
+.report-file input{font-size:12px;max-width:100%}               /* 原生文件控件 */
+.report-import #wms-import-btn{width:100%}                     /* 主操作 */
+.report-import .hint{overflow-wrap:anywhere}                   /* 错误含行号时换行 */
+@media (max-width:1280px){
+  .report-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}  /* 中屏三列指标 */
+  .report-bottom{grid-template-columns:minmax(0,1fr)}          /* 诊断与导入上下排 */
+}
+@media (max-width:900px){
+  .report-analytics{grid-template-columns:minmax(0,1fr)}       /* 图表与分类单列且可收缩 */
+  .report-findings{grid-template-columns:minmax(0,1fr)}         /* 诊断单列 */
+}
+@media (max-width:640px){
+  .report-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px} /* 手机两列指标 */
+  .report-kpi{padding:10px}                                    /* 紧凑 */
+  .report-kpi b{font-size:20px}                                /* 数字缩小 */
+  .report-kpi span{white-space:normal}                         /* 名称可换行 */
+  .report-head-actions{justify-content:flex-start}             /* 操作左对齐 */
+  .report-head-actions .btn{flex:1 1 auto}                     /* 按钮易点击 */
+  .report-filters{display:grid;grid-template-columns:1fr 1fr}  /* 筛选两列 */
+  .report-filters .field{min-width:0;flex-direction:column;align-items:stretch;gap:3px} /* 标签在上 */
+  .report-filters .field input,.report-filters .field select{width:100%;min-width:0} /* 控件不溢出 */
+  .report-filters .btn{width:100%}                             /* 按钮占满格 */
+  .report-pager{align-items:flex-start;flex-direction:column}   /* 页码与按钮分行 */
+  .report-pager .row-actions{width:100%}                        /* 翻页按钮组 */
+  .report-pager .btn{flex:1}                                   /* 等宽易点 */
+  .report-cat-row{grid-template-columns:1fr 60px 48px;gap:7px}  /* 手机分类条紧凑 */
+  .report-batch-meta>div{grid-template-columns:64px 1fr}        /* 来源换行 */
+}
+
 @media (max-width:640px){
   .terminal-body{grid-template-columns:1fr}            /* 终端单列 */
   .terminal-queue{border-right:0;border-bottom:1px solid #263746;display:grid;grid-template-columns:1fr 1fr;gap:6px}

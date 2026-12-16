@@ -36,12 +36,14 @@ def main() -> int:                                             # 入口
     失败行为：异常向上抛出。
     """
     html = (WEB / "index.html").read_text(encoding="utf-8")     # 首页
-    js = (WEB / "app.js").read_text(encoding="utf-8")           # 脚本
+    js = ((WEB / "app.js").read_text(encoding="utf-8") + "\n"
+          + (WEB / "report.js").read_text(encoding="utf-8"))     # 控制台与报表脚本合并审查
     css = (WEB / "styles.css").read_text(encoding="utf-8")      # 样式
-    check("三个静态文件存在", all((WEB / n).exists() for n in ("index.html", "app.js", "styles.css")), "files")   # 存在
+    check("四个静态文件存在", all((WEB / n).exists() for n in ("index.html", "app.js", "report.js", "styles.css")), "files")   # 存在
     ids = re.findall(r'id="([^"]+)"', html)                     # 所有 id
     check("页面 id 无重复", len(ids) == len(set(ids)), str(len(ids)))   # 重复 id 会破坏绑定
-    uses = set(re.findall(r'\$\("#([a-z0-9\-]+)"\)', js))       # JS 引用的 id
+    uses = set(re.findall(r'\$\("#([a-z0-9\-]+)"\)', js))       # app.js 的 $ 选择器
+    uses |= set(re.findall(r'\bel\("([a-z0-9\-]+)"\)', js))      # report.js 的 el(id) 选择器
     missing = [x for x in uses if x not in set(ids)]            # 引用了不存在的 id
     check("JS 引用 id 均存在", not missing, str(missing[:5]))   # 死引用
     check("脚本无未定义 lucide 依赖", "lucide" not in js.lower(), "no-cdn")   # 不依赖 CDN
@@ -57,7 +59,7 @@ def main() -> int:                                             # 入口
 
     used = set(re.findall(r'api\("([^"]+)"', js))               # 前端调用的接口
     required = ["/health", "/kb/stats", "/memory/stats", "/tasks", "/wiki/pages", "/wiki/audit",
-                "/exec/scan", "/exec/metrics"]                        # 必须存在的前端调用
+                "/exec/scan", "/exec/metrics", "/wms/inventory", "/wms/outbound"]   # 必须存在的前端调用
     check("前端覆盖关键接口", all(any(u.startswith(r) for u in used) for r in required), str(sorted(used)[:6]))   # 覆盖度
 
     # 角色与权限：前端带 X-Role，后端必须对越权返回 403

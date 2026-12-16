@@ -57,6 +57,8 @@ function can(action) {
     wikiPublish: ["admin"],                                     // 发布/回滚
     audit: ["admin"],                                           // 审计
     execMetrics: ["operator", "safety", "engineer", "admin"],   // 现场指标与事件
+    reportRead: ["viewer", "operator", "safety", "engineer", "admin"],   // 所有合法岗位可读 WMS 汇总
+    wmsImport: ["engineer", "admin"],                          // 仅工程/管理员建立新 CSV 批次
   };
   return (matrix[action] || []).includes(role);                 // 命中即允许
 }
@@ -151,9 +153,9 @@ function switchView(view) {
     el.classList.toggle("hidden", el.id !== "view-" + view);
   });
   $("#crumbs").textContent = ({ overview: "现场概览", tasks: "方案与签核", wiki: "规则与作业库",
-    memory: "交接记忆与审计", exec: "扫码与异常处置" })[view];         // 面包屑
+    memory: "交接记忆与审计", exec: "扫码与异常处置", report: "库存与出库报表" })[view];   // 面包屑
   const loaders = { overview: loadOverview, tasks: refreshTask, wiki: loadWiki,
-    memory: loadMemory, exec: loadExec };                          // 路由表
+    memory: loadMemory, exec: loadExec, report: loadReport };    // 路由表
   loaders[view]?.();                                                    // 触发加载
 }
 
@@ -654,6 +656,12 @@ async function loadOverview() {
   }
 }
 
+// WMS 报表：事件只绑定一次，进入视图时按当前筛选刷新；角色权限由后端再次校验
+function loadReport() {
+  window.WmsReport?.init();                                    // 首次进入绑定筛选、分页与导入事件
+  window.WmsReport?.load();                                    // 每次进入读取最新批次
+}
+
 // 任务：创建并执行
 async function createTask() {
   if (!can("taskWrite")) { setStatus("E_PERM：当前角色只能查看任务", "err"); return; }   // 前端兜底
@@ -1056,6 +1064,7 @@ document.querySelectorAll(".nav-item").forEach((btn) => {                // 导�
 });
 $("#role").onchange = (e) => {                                           // 角色切换
   state.role = e.target.value;                                          // 记录
+  window.WmsReport?.resetPage();                                        // 避免沿用上一角色的深分页
   switchView(state.view);                                               // 重新加载当前视图
 };
 document.querySelectorAll("#wiki-mode .seg-item").forEach((btn) => {     // 模式切换
@@ -1171,6 +1180,7 @@ function bootAuth() {
     }
   }
   applyRole();                                                         // 角色确定后立即裁剪导航与操作
+  window.WmsReport?.resetPage();                                       // 切换账号后报表从第一页开始
   return true;                                                         // 允许继续
 }
 
