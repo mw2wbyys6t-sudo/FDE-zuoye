@@ -50,8 +50,9 @@ body{margin:0;background:var(--bg);color:var(--text);
 .role-denied{display:none!important}                /* 按角色隐藏入口/按钮，优先级高于组件 display */
 .role-banner{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
   background:linear-gradient(120deg,var(--brand-soft),var(--surface) 62%)} /* 角色工作台横幅 */
-.role-banner h3{margin-bottom:6px}                  /* 横幅标题 */
-.role-banner .lead{max-width:720px;color:var(--muted)} /* 职责说明 */
+#view-overview .role-banner{padding:10px 16px}      /* 横幅退为职责条，避免与岗位面板标题重复 */
+.role-banner h3{display:none}                       /* 标题由 ws-title 承载 */
+.role-banner .lead{max-width:820px;color:var(--muted);font-size:12px} /* 职责说明 */
 .grid.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px} /* 指标卡 */
 .card{background:var(--surface);border:1px solid var(--border);
   border-radius:var(--radius-card);padding:18px}     /* 卡片 */
@@ -108,11 +109,84 @@ body{margin:0;background:var(--bg);color:var(--text);
 .table th{color:var(--muted);font-weight:600}          /* 表头 */
 .tag{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--brand-soft);
   color:var(--brand-text);font-size:11px}              /* 标签 */
+.tag.neutral{background:#eef1f3;color:#4d5963}          /* 共享/只读标签 */
 
 /* 业务化概览：当前待办优先，访谈基线与运维状态分层 */
 .focus-card{border-top:3px solid var(--brand)}          /* 本岗关注卡片 */
 .focus-card.danger{border-top-color:var(--danger)}      /* 异常待办 */
 .focus-card .metric{font-size:28px}                     /* 待办数字更醒目 */
+
+/* 角色专属工作面板：同构布局，不同岗位用低饱和强调色与动作内容区分 */
+.role-workspace{--ws-accent:#087a52;--ws-soft:#e9f8f1;border-left:4px solid var(--ws-accent)}
+.role-workspace[data-role="safety"]{--ws-accent:#9a6100;--ws-soft:#fff5df}
+.role-workspace[data-role="engineer"]{--ws-accent:#2f639e;--ws-soft:#edf4fb}
+.role-workspace[data-role="admin"]{--ws-accent:#68478f;--ws-soft:#f4eff9}
+.role-workspace[data-role="viewer"]{--ws-accent:#536779;--ws-soft:#eef2f5}
+.ws-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+.ws-eyebrow{font-size:10px;letter-spacing:.12em;color:var(--ws-accent);font-weight:600}
+.ws-head h3{margin:3px 0 0;font-size:18px}
+.ws-mode{font-size:12px;color:var(--ws-accent);background:var(--ws-soft);padding:3px 10px;border-radius:999px;white-space:nowrap}
+.ws-grid{display:grid;grid-template-columns:1.55fr .85fr;gap:18px}
+.ws-main{min-width:0}
+.ws-side{background:var(--ws-soft);border-radius:var(--radius);padding:14px}
+.ws-side h4{margin:0 0 8px;color:var(--ws-accent)}
+.ws-side .btn{margin-top:10px;width:100%}
+.ws-action-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.ws-action-grid.two{grid-template-columns:repeat(2,1fr);margin-top:12px}
+.ws-action{appearance:none;text-align:left;border:1px solid var(--border);background:var(--surface);border-radius:var(--radius);
+  padding:13px;cursor:pointer;display:flex;flex-direction:column;gap:5px;color:var(--text);font-family:inherit}
+.ws-action:hover{border-color:var(--ws-accent);box-shadow:0 3px 10px rgba(23,24,26,.06);transform:translateY(-1px)}
+.ws-action.primary{background:var(--ws-soft);border-color:color-mix(in srgb,var(--ws-accent) 35%,var(--border))}
+.ws-action b{font-size:13px;color:var(--ws-accent)}
+.ws-action span{font-size:12px;color:var(--muted);line-height:1.55}
+.ws-stat-line{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);
+  padding:7px 0;border-bottom:1px dashed var(--border)}
+.ws-stat-line b{font-size:18px;color:var(--text)}
+.ws-stat-line.danger b{color:var(--danger)}
+.ws-todo{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:7px;max-height:150px;overflow:auto}
+.ws-todo li{padding:7px 9px;background:var(--surface);border-radius:6px;display:flex;flex-direction:column;gap:2px}
+.ws-todo b{font-size:12px}
+.ws-todo span{font-size:11px;color:var(--muted)}
+.ws-split-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.ws-split-head h4{margin:0}
+.ws-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ws-row{appearance:none;width:100%;border:1px solid var(--border);background:var(--surface);border-radius:6px;
+  padding:9px 11px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;font-family:inherit}
+.ws-row:hover{border-color:var(--ws-accent)}
+.ws-row-main{display:flex;flex-direction:column;gap:2px}
+.ws-row-main b{font-size:12px}
+.ws-row-main small{font-size:11px;color:var(--muted)}
+.ws-row-side{font-size:11px;color:var(--ws-accent);white-space:nowrap}
+.pipeline{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pipeline div{background:var(--ws-soft);border-radius:var(--radius);padding:10px;text-align:center}
+.pipeline b{display:block;font-size:23px;color:var(--ws-accent)}
+.pipeline span{font-size:11px;color:var(--muted)}
+.ws-check{margin:0;padding-left:17px;font-size:12px;color:var(--muted)}
+.ws-check li{margin:7px 0}
+.guide-steps{display:flex;flex-direction:column;gap:10px}
+.guide-steps>div{display:flex;gap:12px;align-items:flex-start;padding:10px;border:1px solid var(--border);border-radius:var(--radius)}
+.guide-steps b{font-size:18px;color:var(--ws-accent);line-height:1.2}
+.guide-steps span{display:flex;flex-direction:column;gap:2px}
+.guide-steps strong{font-size:13px}
+.guide-steps small{font-size:12px;color:var(--muted)}
+.ws-guide{margin-top:14px;padding-top:10px;border-top:1px dashed var(--border)}
+.ws-guide h4{margin:0 0 4px;font-size:12px;color:var(--muted)}
+.ws-guide .action-list{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 18px;margin:4px 0 0;padding-left:18px}
+.ws-guide .action-list li{font-size:12px;margin:3px 0}
+
+/* 共同协作看板：中性色，强调“同一事实、同一进度” */
+.collaboration-card{border-top:3px solid #87939e}
+.collab-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:10px}
+.collab-grid section{min-width:0}
+.collab-grid h4{margin:0 0 7px;font-size:12px;color:var(--muted)}
+.collab-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.collab-link{appearance:none;border:0;background:transparent;padding:5px 0;width:100%;text-align:left;cursor:pointer;
+  display:flex;flex-direction:column;gap:1px;font-family:inherit;color:var(--text)}
+button.collab-link:hover b{color:var(--brand-text);text-decoration:underline}
+.collab-link b{font-size:12px;font-weight:600}
+.collab-link small{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.state-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#98a2ab;margin-right:6px}
+.state-dot.awaiting_gate{background:#d29922}.state-dot.approved{background:var(--brand)}.state-dot.rejected{background:var(--danger)}
 .baseline-card{background:linear-gradient(180deg,#fff, #fbfcfb)} /* 基线区轻微层次 */
 .baseline-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:14px} /* 五项访谈基线 */
 .baseline-item{padding:12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)} /* 单项 */
@@ -151,8 +225,11 @@ body{margin:0;background:var(--bg);color:var(--text);
   .grid.cards{grid-template-columns:repeat(2,1fr)}     /* 两列指标 */
   .baseline-grid{grid-template-columns:repeat(2,1fr)}  /* 基线两列 */
   .cols,.form,.split,.overview-two-cols{grid-template-columns:1fr} /* 单列堆叠 */
+  .ws-grid,.collab-grid{grid-template-columns:1fr}     /* 岗位面板与协作区单列 */
+  .ws-guide .action-list{grid-template-columns:1fr}     /* 交接提醒单列 */
 }
 @media (max-width:560px){
-  .grid.cards,.baseline-grid{grid-template-columns:1fr} /* 手机单列 */
+  .grid.cards,.baseline-grid,.ws-action-grid,.ws-action-grid.two,.pipeline{grid-template-columns:1fr} /* 手机单列 */
   .controls{flex-wrap:wrap;justify-content:flex-end}   /* 顶栏换行 */
+  .ws-split-head{align-items:flex-start;flex-direction:column} /* 签核队列按钮换行 */
 }

@@ -32,7 +32,7 @@ const ROLE_META = {
     title: "工程师 · 编排与知识工作台",
     mission: "创建并执行编排、核对冲突与方案、维护 Wiki 草稿和工程记忆。",
     cards: ["wiki", "scans", "holds"],
-    guide: ["在「任务编排」新建并执行方案核对，重点处理错发率/完成时点等口径冲突，补齐证据后交班组长签核。", "核对 WMS、OMS、手持终端的数据截止时间与版本；接口中断时标注“暂未更新”，不得当作实时状态。", "Wiki 编辑模式可维护规则草稿，发布与回滚需管理员；扫码验证只做提示，不回写库存或业务库。"],
+    guide: ["在「方案与签核」新建并执行方案核对，重点处理错发率/完成时点等口径冲突，补齐证据后交班组长签核。", "核对 WMS、OMS、手持终端的数据截止时间与版本；接口中断时标注“暂未更新”，不得当作实时状态。", "Wiki 编辑模式可维护规则草稿，发布与回滚需管理员；扫码验证只做提示，不回写库存或业务库。"],
     shortcuts: [{ view: "tasks", text: "新建并执行任务" }, { view: "wiki", text: "编辑 Wiki 草稿" }, { view: "scene", text: "三维规则验证" }],
   },
   admin: {
@@ -157,6 +157,153 @@ function switchView(view) {
   loaders[view]?.();                                                    // 触发加载
 }
 
+// 通用摘要行：点击进入对应业务页；data-open-task 供任务编号直接载入
+function taskRow(task) {
+  const state = TASK_STATE_LABELS[task.state] || task.state;    // 中文状态
+  return `<li><button class="ws-row" data-open-task="${task.task_id}" type="button">
+    <span class="ws-row-main"><b>${state}</b><small>${task.task_id} · ${String(task.updated_at).slice(5, 16).replace("T", " ")}</small></span>
+    <span class="ws-row-side">${task.gate_status === "pending" ? "待人工处理" : "查看详情"} →</span>
+  </button></li>`;
+}
+
+// 渲染角色专属面板：同一数据在不同岗位只呈现本岗下一步
+function renderRoleWorkspace(ctx) {
+  const role = state.role;                                       // 当前岗位
+  const ws = $("#role-workspace");                               // 面板容器
+  ws.dataset.role = role;                                        // 角色主题色
+  const tasks = ctx.allTasks || [];                              // 最近方案（所有角色共享）
+  const gates = ctx.gates || [];                                 // 待签核（仅签核角色请求）
+  const exec = ctx.exec;                                         // 现场指标（部分角色为 null）
+  const events = ctx.waveEvents || [];                           // 场景内波次事件
+  const main = $("#ws-main");                                    // 主操作区
+  const side = $("#ws-side");                                    // 侧栏待办
+  $("#ws-mode").textContent = {
+    viewer: "只读导览", operator: "现场作业", safety: "签核与升级",
+    engineer: "方案生产", admin: "发布与治理",
+  }[role] || "协作";
+
+  if (role === "operator") {
+    const holds = events.filter((e) => e.requires_human && !e.disposition).slice(-3).reverse();   // 待接手
+    $("#ws-title").textContent = "复核员当班台";
+    main.innerHTML = `<div class="ws-action-grid">
+      <button class="ws-action primary" data-ws-action="scan-cancelled"><b>取消单仍流转</b><span>选择 W26-1003 同类场景，扫码后交波次计划员</span></button>
+      <button class="ws-action" data-ws-action="scan-similar"><b>相似包装核对</b><span>对比相邻货位规格，确认后继续，不阻断产线</span></button>
+      <button class="ws-action" data-ws-action="scan-system"><b>系统中断处置</b><span>使用最近只读快照，记录接手人与确认时间</span></button>
+    </div>`;
+    side.innerHTML = `<div class="ws-stat-line"><span>未闭环挂起</span><b>${exec ? exec.unresolved_holds : "—"} 票</b></div>
+      <h4>待接手异常票</h4><ul class="ws-todo">${holds.length ? holds.map((e) =>
+        `<li><b>${e.biz_id}</b><span>${(e.rules || []).join(" / ") || "人工确认"} · 等待接手</span></li>`).join("")
+        : '<li class="hint">当前波次没有待接手挂起票；可在现场页查看全部演示事件。</li>'}</ul>
+      <button class="btn primary" data-ws-go="exec">进入手持终端</button>`;
+  } else if (role === "safety") {
+    $("#ws-title").textContent = "班组长签核与升级台";
+    main.innerHTML = `<div class="ws-split-head"><h4>待签核试点方案 · ${gates.length} 份</h4>
+      <button class="btn primary" data-ws-action="open-gates">进入签核队列</button></div>
+      <ul class="ws-list">${gates.length ? gates.slice(0, 3).map(taskRow).join("")
+        : '<li class="hint">暂无待签核方案；可查看最近方案与共同协作看板。</li>'}</ul>`;
+    side.innerHTML = `<div class="ws-stat-line"><span>未闭环异常</span><b>${exec ? exec.unresolved_holds : "—"} 票</b></div>
+      <div class="ws-stat-line danger"><span>超过 15 分钟</span><b>${exec ? exec.overdue_holds : "—"} 票</b></div>
+      <p class="hint">先明确实际接手人；超时未确认的异常升级仓储经理。签核前核对口径、停止条件和证据缺口。</p>
+      <button class="btn" data-ws-go="exec">查看异常闭环</button>`;
+  } else if (role === "engineer") {
+    const waiting = tasks.filter((t) => ["created", "conflicts_ready", "baseline_ready", "design_ready"].includes(t.state));
+    const ready = tasks.filter((t) => t.state === "awaiting_gate");
+    $("#ws-title").textContent = "工程师方案生产线";
+    main.innerHTML = `<div class="pipeline">
+        <div><b>${tasks.filter((t) => t.state === "created").length}</b><span>待核对</span></div>
+        <div><b>${tasks.filter((t) => ["conflicts_ready", "baseline_ready", "design_ready"].includes(t.state)).length}</b><span>生产中</span></div>
+        <div><b>${ready.length}</b><span>待签核</span></div>
+        <div><b>${tasks.filter((t) => t.state === "approved").length}</b><span>已批准</span></div>
+      </div>
+      <div class="ws-action-grid two">
+        <button class="ws-action primary" data-ws-action="new-task"><b>新建方案核对</b><span>从访谈事实生成冲突、基线、方案与核验结果</span></button>
+        <button class="ws-action" data-ws-go="wiki"><b>维护规则草稿</b><span>保留事实引用；发布由管理员执行</span></button>
+      </div>
+      <p class="hint">另有 ${waiting.length} 个任务尚未进入签核；最近方案见下方协作看板。</p>`;
+    side.innerHTML = `<h4>交付前自检</h4><ul class="ws-check">
+      <li>错发率、复核时长的分子分母和统计周期已确认</li>
+      <li>完成口径冲突保留两个版本，未自行合并</li>
+      <li>WMS/OMS 数据截止时间与中断兜底已写明</li>
+      <li>停止条件、接入边界与事实编号完整</li></ul>`;
+  } else if (role === "admin") {
+    $("#ws-title").textContent = "管理员发布与治理台";
+    main.innerHTML = `<div class="ws-action-grid">
+      <button class="ws-action primary" data-ws-go="wiki"><b>发布 / 回滚作业规则</b><span>当前可见 ${ctx.wiki ? ctx.wiki.count : "—"} 篇；每次发布保留版本与审计</span></button>
+      <button class="ws-action" data-ws-go="memory"><b>查看 Wiki 审计</b><span>追溯创建、更新、发布与回滚的岗位和时间</span></button>
+      <button class="ws-action" data-ws-action="open-gates"><b>处理待签核方案</b><span>${gates.length} 份等待批准或驳回</span></button>
+    </div>`;
+    side.innerHTML = `<h4>运行与数据</h4>
+      <div class="ws-stat-line"><span>台账事实</span><b>${ctx.kb ? ctx.kb.facts : "—"} 条</b></div>
+      <div class="ws-stat-line"><span>记忆冲突</span><b>${ctx.mem ? ctx.mem.conflicts : "—"} 条</b></div>
+      <div class="ws-stat-line"><span>未闭环异常</span><b>${exec ? exec.unresolved_holds : "—"} 票</b></div>
+      <p class="hint">涉及资产变更、对外承诺或安全专业判断时，仍须对应负责人确认。</p>`;
+  } else {
+    $("#ws-title").textContent = "参观者导览台";
+    main.innerHTML = `<div class="guide-steps">
+      <div><b>01</b><span><strong>先看为什么要做</strong><small>错发率 1.8%、复核 35 分钟与取消延迟 12 分钟来自前期访谈。</small></span></div>
+      <div><b>02</b><span><strong>再看系统怎么辅助</strong><small>相似包装提醒核对规格，取消单与系统中断转人工，不自动操作设备。</small></span></div>
+      <div><b>03</b><span><strong>最后看如何闭环</strong><small>方案需签核，异常需接手人、原因和确认时间，所有过程可回放。</small></span></div>
+    </div>`;
+    side.innerHTML = `<h4>只读范围</h4><p class="hint">可查看共同方案进度、波次交接摘要、已发布且对参观者开放的规则。不能扫码、处置、编辑或签核。</p>
+      <button class="btn" data-ws-go="wiki">翻阅作业规则</button>`;
+  }
+
+  // 面板内动作统一委托：跳转原页面后再执行具体预设，避免重复实现业务逻辑
+  main.querySelectorAll("[data-ws-go]").forEach((btn) => {
+    btn.onclick = () => switchView(btn.dataset.wsGo);
+  });
+  side.querySelectorAll("[data-ws-go]").forEach((btn) => {
+    btn.onclick = () => switchView(btn.dataset.wsGo);
+  });
+  main.querySelectorAll("[data-open-task]").forEach((btn) => {
+    btn.onclick = () => openTaskFromWorkspace(btn.dataset.openTask);
+  });
+  const gateBtn = main.querySelector('[data-ws-action="open-gates"]');
+  if (gateBtn) gateBtn.onclick = () => { state.gateOnly = true; switchView("tasks"); };
+  const newBtn = main.querySelector('[data-ws-action="new-task"]');
+  if (newBtn) newBtn.onclick = async () => { switchView("tasks"); await createTask(); };
+  const scanMap = { "scan-cancelled": "cancelled", "scan-similar": "similar", "scan-system": "system" };
+  Object.entries(scanMap).forEach(([action, scene]) => {
+    const btn = main.querySelector(`[data-ws-action="${action}"]`);
+    if (btn) btn.onclick = () => { switchView("exec"); applyScene(scene); };
+  });
+}
+
+// 从岗位面板或共同看板打开指定方案：先切页再拉取详情
+async function openTaskFromWorkspace(taskId) {
+  state.gateOnly = false;
+  state.taskId = taskId;
+  switchView("tasks");
+  try { renderTask(await api("/tasks/" + taskId)); }
+  catch (err) { setStatus(err.code + "：" + err.message, "err"); }
+}
+
+// 共同协作区：所有角色读取同一份最近方案与波次摘要
+function renderCollaboration(ctx) {
+  const tasks = (ctx.allTasks || []).slice(0, 4);
+  $("#shared-tasks").innerHTML = tasks.length ? tasks.map((t) => `<li>
+    <button class="collab-link" data-open-task="${t.task_id}" type="button">
+      <span class="state-dot ${t.state}"></span><b>${TASK_STATE_LABELS[t.state] || t.state}</b>
+      <small>${t.task_id}</small></button></li>`).join("")
+    : '<li class="hint">暂无方案任务。</li>';
+  const events = (ctx.waveEvents || []).filter((e) => e.requires_human || e.disposition).slice(-4).reverse();
+  $("#shared-handoffs").innerHTML = events.length ? events.map((e) => `<li>
+    <div class="collab-link static"><b>${e.biz_id} · ${e.disposition ? "已交接" : "待接手"}</b>
+    <small>${(e.rules || []).join(" / ") || "规则核对"}${e.disposition && e.disposition.operator ? " · " + e.disposition.operator : ""}</small></div></li>`).join("")
+    : '<li class="hint">暂无异常交接；运行三维波次后会按票汇总在这里。</li>';
+  const common = (ctx.wiki?.pages || []).filter((p) => (p.visibility || []).length === 5).slice(0, 4);
+  $("#shared-rules").innerHTML = common.length ? common.map((p) => `<li>
+    <button class="collab-link" data-open-wiki="${p.slug}" type="button"><b>${p.title}</b>
+    <small>v${p.version} · 五岗位共同可见</small></button></li>`).join("")
+    : '<li class="hint">暂无五岗位共同可见的已发布规则。</li>';
+  document.querySelectorAll("#shared-tasks [data-open-task]").forEach((btn) => {
+    btn.onclick = () => openTaskFromWorkspace(btn.dataset.openTask);
+  });
+  document.querySelectorAll("[data-open-wiki]").forEach((btn) => {
+    btn.onclick = () => { state.slug = btn.dataset.openWiki; switchView("wiki"); setTimeout(() => openPage(state.slug), 120); };
+  });
+}
+
 // 概览：公共指标 + 按角色追加的现场/签核指标
 async function loadOverview() {
   try {
@@ -169,9 +316,15 @@ async function loadOverview() {
     // 原因：Promise.all 按固定位置解包，无权限项用 null 占位，避免把事实数据误当成现场指标
     requests.push(can("execMetrics") ? api("/exec/metrics") : Promise.resolve(null));   // 现场指标
     requests.push(can("gate") ? api("/tasks?state=awaiting_gate&limit=100") : Promise.resolve(null));   // 待签核
+    requests.push(api("/tasks?limit=8"));                               // 共同方案进度：所有角色一致
+    requests.push(api("/demo/events").catch(() => ({ items: [] })));      // 共同波次交接：只读，失败不阻塞
     const factQuery = "/kb/facts?ids=f00,f02,f11,f12,f23,f25,f31,f50,f51,f53";   // 首页需要追溯的访谈依据
-    const [health, kb, mem, wiki, exec, tasks, facts] = await Promise.all(
+    const [health, kb, mem, wiki, exec, tasks, allTasks, wave, facts] = await Promise.all(
       requests.concat([api(factQuery).catch(() => ({ items: [] }))]));  // 事实接口不可用时不阻塞首页
+    const workspaceCtx = { kb, mem, wiki, exec, gates: tasks?.items || [],
+      allTasks: allTasks.items || [], waveEvents: wave.items || [] };    // 岗位面板与协作区共用上下文
+    renderRoleWorkspace(workspaceCtx);                                  // 先渲染本岗动作
+    renderCollaboration(workspaceCtx);                                  // 再渲染共同协作区
     $("#m-health").textContent = health.status === "up" ? "正常" : health.status;   // 业务化状态
     $("#m-env").textContent = "北仑仓演示环境 · " +
       (["fake", "mock"].includes(health.model_provider) ? "规则判定，未连接真实大模型" : "模型：" + health.model_provider); // 环境说明

@@ -101,7 +101,8 @@ class WikiService:                                           # Wiki 服务
                      if p.status == "published" and role in p.visibility]   # 只返回已发布且可见
         return [{"slug": p.slug, "title": p.title, "summary": p.summary,
                  "dimension": p.dimension.value, "status": p.status,
-                 "version": p.version, "fact_refs": p.fact_refs} for p in sorted(pages, key=lambda x: x.slug)]   # 摘要
+                 "version": p.version, "fact_refs": p.fact_refs,
+                 "visibility": p.visibility} for p in sorted(pages, key=lambda x: x.slug)]   # 摘要（含可见岗位，供共同规则筛选）
 
     def get_page(self, slug: str, role: str, mode: str = "user") -> Dict[str, object]:   # 详情
         """按模式读取单个页面。

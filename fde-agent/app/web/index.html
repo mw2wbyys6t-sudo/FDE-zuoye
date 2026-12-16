@@ -52,12 +52,48 @@
         </div>
         <div class="row-actions" id="role-shortcuts"></div>
       </article>
+      <article class="card role-workspace" id="role-workspace" data-role="viewer">
+        <div class="ws-head">
+          <div><span class="ws-eyebrow">MY WORKSPACE · 本岗工作台</span><h3 id="ws-title">岗位待办</h3></div>
+          <span class="ws-mode" id="ws-mode">—</span>
+        </div>
+        <div class="ws-grid">
+          <section class="ws-main" id="ws-main"></section>
+          <aside class="ws-side" id="ws-side"></aside>
+        </div>
+        <div class="ws-guide">
+          <h4>协作与交接提醒</h4>
+          <ul class="list action-list" id="role-guide"></ul>
+        </div>
+      </article>
+
       <div class="grid cards" id="overview-cards">
         <article class="card focus-card" data-card="scans" hidden><h3>演示累计核对票数</h3><p class="metric" id="m-scans">—</p><p class="hint" id="m-scans-sub">—</p></article>
         <article class="card focus-card danger" data-card="holds" hidden><h3>未闭环挂起票</h3><p class="metric" id="m-holds">—</p><p class="hint" id="m-holds-sub">—</p></article>
         <article class="card focus-card" data-card="tasks" hidden><h3>待签核试点方案</h3><p class="metric" id="m-gates">—</p><p class="hint" id="m-gates-sub">—</p></article>
         <article class="card focus-card" data-card="wiki"><h3>我可查阅的作业规则</h3><p class="metric" id="m-wiki">—</p><p class="hint" id="m-wiki-hint">已发布且对本岗位可见</p></article>
       </div>
+
+      <article class="card collaboration-card">
+        <div class="row">
+          <div><h3>共同协作看板</h3><p class="hint">所有岗位看到同一份方案进度与波次交接摘要；具体规则和受限事实仍按账号可见性返回。</p></div>
+          <span class="tag neutral">跨岗位共享 · 只读</span>
+        </div>
+        <div class="collab-grid">
+          <section>
+            <h4>最近方案进度</h4>
+            <ul class="collab-list" id="shared-tasks"><li class="hint">正在读取方案进度…</li></ul>
+          </section>
+          <section>
+            <h4>最近波次交接</h4>
+            <ul class="collab-list" id="shared-handoffs"><li class="hint">正在读取波次事件…</li></ul>
+          </section>
+          <section>
+            <h4>共同可查规则</h4>
+            <ul class="collab-list" id="shared-rules"><li class="hint">正在读取已发布规则…</li></ul>
+          </section>
+        </div>
+      </article>
 
       <article class="card baseline-card">
         <div class="row">
@@ -82,11 +118,6 @@
 
       <div class="cols overview-two-cols">
         <article class="card">
-          <h3>今天先处理什么</h3>
-          <ul class="list action-list" id="role-guide"></ul>
-          <p class="hint">按岗位显示待办；所有写操作和签核仍由服务端校验，换账号或直接调用接口都不能越权。</p>
-        </article>
-        <article class="card">
           <h3>口径与现场风险</h3>
           <ul class="list" id="overview-risks">
             <li><b>完成口径未统一：</b>仓库按出库算完成，配送站按正确收货算完成，取消单责任存在分歧（f50/f53）。</li>
@@ -94,6 +125,15 @@
             <li><b>异常交接不能只写“已转交”：</b>须明确下一责任人、未解决事项和接手确认（f23/f25）。</li>
           </ul>
           <button class="btn" data-shortcut-target="tasks" data-roles="operator,safety,engineer,admin">在方案中核对口径</button>
+        </article>
+        <article class="card">
+          <h3>跨岗协作约定</h3>
+          <ul class="list">
+            <li><b>方案交接：</b>工程师补齐口径与证据，班组长/管理员签核，管理员发布规则。</li>
+            <li><b>异常交接：</b>复核员发起，波次计划员或班组长接手；对方确认后才结束本岗待办。</li>
+            <li><b>规则交接：</b>草稿保留事实依据和版本，冲突条款附两个版本交裁定，不自行合并。</li>
+          </ul>
+          <p class="hint">共同看板用于同步状态，不替代各岗位的待办与签核；所有操作仍由后端鉴权并留痕。</p>
         </article>
       </div>
 

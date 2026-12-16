@@ -127,6 +127,16 @@
       });
       return ok({ items: events.slice(-limit) });
     }
+    if (path === "/demo/events" && method === "GET") {                  // 共同波次交接摘要（静态包无三维页）
+      const items = db.scans.map((d) => {
+        const disp = db.dispositions.find((x) => x.decision_id === d.decision_id);
+        return { at: d.created_at || now(), biz_id: d.biz_id, level: d.level,
+                 decision_id: d.decision_id, rules: (d.reasons || []).map((x) => x.rule_id),
+                 requires_human: !!d.requires_human,
+                 disposition: disp ? { action: disp.action, operator: disp.operator || "", reason: disp.reason || "" } : null };
+      });
+      return ok({ items, count: items.length });
+    }
     if (path === "/health") return ok({ status: "up", env: "demo", model_provider: "mock", trace_dir: "不适用" });
     if (path === "/kb/stats") return ok({ facts: 36, dimensions: { fact: 10, rule: 11, indicator: 5, case: 10 } });
     if (path === "/memory/stats") return ok({ total: db.mem.length, layers: { semantic: db.mem.length }, conflicts: 1 });

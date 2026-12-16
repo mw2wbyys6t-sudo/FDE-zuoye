@@ -132,6 +132,21 @@ def test_wiki_editor_and_publish_split():                       # Wiki 权限
     assert client.get("/v1/wiki/audit", headers=_headers("admin")).status_code == 200
 
 
+def test_task_summary_has_collaboration_fields():                # 协作区任务摘要
+    """验证任务列表摘要包含共同看板所需的状态与签核字段。
+
+    入参：无。
+    出参：无。
+    失败行为：缺少字段或状态过滤错误即失败。
+    """
+    task_id = _create_ready_task()                              # 待签核任务
+    data = client.get("/v1/tasks?limit=10", headers=_headers("viewer")).json()["data"]   # 参观者也可读
+    item = next(row for row in data["items"] if row["task_id"] == task_id)
+    assert item["state"] == "awaiting_gate"
+    assert item["gate_status"] == "pending"
+    assert item["gate_reason"] and item["updated_at"]
+
+
 def test_fact_basis_visibility():                                # 事实依据可见性
     """验证批量与单条事实接口只返回当前角色可见内容。
 
