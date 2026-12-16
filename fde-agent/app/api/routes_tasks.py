@@ -2,7 +2,7 @@
 """任务接口：创建、执行、查看、签核，全部走统一响应与角色闸门。"""
 
 from typing import Any, Dict, List, Optional                  # 类型标注
-from fastapi import APIRouter, Depends, HTTPException          # 路由与依赖
+from fastapi import APIRouter, Depends, HTTPException, Query   # 路由与依赖
 from pydantic import BaseModel, Field                          # 请求体
 from app.api.envelope import ok                                # 统一响应
 from app import errors as E                                    # 错误码
@@ -48,6 +48,24 @@ def create_task(role: str = Depends(ROLE_DEP)) -> Dict[str, Any]:
     except GuardError as exc:                                   # 拒绝
         raise _fail(exc)                                        # 转 HTTP
     return ok(ORCH.create(role))                                # 返回任务
+
+
+@router.get("")                                                 # 任务列表
+def list_tasks(limit: int = Query(default=50, ge=1, le=200),
+               state: str = Query(default="", max_length=40),
+               role: str = Depends(ROLE_DEP)) -> Dict[str, Any]:
+    """列出最近任务摘要，供任务切换与签核台使用。
+
+    入参：limit 返回上限；state 可选状态过滤；role 角色。
+    出参：统一三键结构，data 含 items 与 count。
+    失败行为：无合法角色 403。
+    """
+    try:                                                        # 权限
+        check_permission(role, ALLOWED_ROLES)                   # 任意合法角色可读
+        items = ORCH.list_tasks(limit=limit, state=state)         # 读取摘要
+    except GuardError as exc:                                   # 无权限
+        raise _fail(exc)                                        # 转 HTTP
+    return ok({"items": items, "count": len(items)})            # 返回
 
 
 @router.get("/{task_id}")                                       # 查看

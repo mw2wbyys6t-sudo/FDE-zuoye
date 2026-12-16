@@ -59,6 +59,16 @@
     };
   }
 
+  // 预置一条待签核任务：离线包每次刷新都有完整的 leader/admin 签核演示，不依赖跨页面内存
+  db.tasks["task-demo-gate"] = {
+    task_id: "task-demo-gate", state: "awaiting_gate", role: "engineer",
+    done_steps: ["conflicts", "baseline", "design", "verify"], updated_at: "2026-12-16T09:20:00Z",
+    payload: { design: designPayload(), verify: { passed: true, items: [] } },
+    gate: { gate_id: "gate-demo", reason: "方案审核通过，进入单仓区并行试点需签核",
+            required_roles: ["safety", "admin"], status: "pending", decided_by: "", decided_at: "", note: "" },
+    history: [{ step: "verify", at: "2026-12-16T09:20:00Z" }],
+  };
+
   function metrics() {                                                   // 演示指标
     const scans = db.scans;                                              // 判定
     const holds = scans.filter((d) => d.level === "hold");                // 挂起
@@ -97,13 +107,13 @@
     if (path === "/memory/stats") return ok({ total: db.mem.length, layers: { semantic: db.mem.length }, conflicts: 1 });
     if (path === "/memory/search") return ok({ items: db.mem });
     if (path === "/memory/write") {                                       // 写入记忆
-      if (r === "viewer") return err(403, "E_PERM", "该角色不允许写入记忆");
+      if (!["engineer", "admin"].includes(r)) return err(403, "E_PERM", "仅工程师或管理员可写入记忆");
       db.mem.push({ layer: body.layer, text: body.text, fact_refs: body.fact_refs || [], conflict: false });
       return ok({ memory_id: id("mem"), conflict: false });
     }
     if (path === "/wiki/pages" && method === "GET") {                      // 页面列表
       const isAdmin = u.searchParams.get("mode") === "admin";             // 模式
-      if (isAdmin && !["engineer", "admin", "safety"].includes(r)) return err(403, "E_PERM", "权限不足");
+      if (isAdmin && !["engineer", "admin"].includes(r)) return err(403, "E_PERM", "仅工程师或管理员可进入编辑模式");
       const pages = isAdmin ? db.wiki : db.wiki.filter((p) => p.status === "published");
       return ok({ count: pages.length, pages });
     }
@@ -130,10 +140,22 @@
       db.audit.push({ created_at: now(), action: wikiMatch[2], slug: page.slug, role: r, version: page.version });
       return ok(page);
     }
+    if (path === "/tasks" && method === "GET") {                           // 最近任务摘要
+      const stateFilter = u.searchParams.get("state") || "";
+      const items = Object.values(db.tasks).filter((t) => !stateFilter || t.state === stateFilter)
+        .sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))
+        .map((t) => ({ task_id: t.task_id, state: t.state, role: t.role,
+                       done_steps: t.done_steps || [], updated_at: t.updated_at || "",
+                       gate_status: (t.gate || {}).status || "",
+                       gate_reason: (t.gate || {}).reason || "",
+                       decided_by: (t.gate || {}).decided_by || "" }));
+      return ok({ items, count: items.length });
+    }
     if (path === "/tasks" && method === "POST") {                          // 建任务
       if (!["engineer", "admin"].includes(r)) return err(403, "E_PERM", "该角色不允许创建任务");
       const taskId = id("task");
-      db.tasks[taskId] = { task_id: taskId, state: "created", role: r, payload: {}, done_steps: [], gate: null, history: [] };
+      db.tasks[taskId] = { task_id: taskId, state: "created", role: r, payload: {}, done_steps: [], gate: null,
+                           history: [], updated_at: now() };
       return ok(db.tasks[taskId]);
     }
     const taskMatch = path.match(/^\/tasks\/([^/]+)(?:\/(run|gate\/decide))?$/);
@@ -149,6 +171,7 @@
                          design: designPayload(),
                          verify: { passed: true, items: [] } };
         task.state = "awaiting_gate";
+        task.updated_at = now();
         task.gate = { gate_id: id("gate"), reason: "方案审核通过，进入单仓区并行试点需签核",
                       required_roles: ["safety", "admin"], status: "pending", decided_by: "", decided_at: "", note: "" };
         task.history.push({ step: "verify", at: now() });
@@ -160,17 +183,22 @@
       task.gate.status = approve ? "approved" : "rejected";
       task.gate.decided_by = r; task.gate.decided_at = now(); task.gate.note = body.note || "";
       task.state = approve ? "approved" : "rejected";
+      task.updated_at = now();
       return ok(task);
     }
-    if (path === "/exec/metrics") return ok(metrics());
+    if (path === "/exec/metrics") {
+      if (r === "viewer") return err(403, "E_PERM", "当前角色不能读取现场指标");
+      return ok(metrics());
+    }
     if (path === "/exec/events") return ok({ items: db.scans.slice(-Number(u.searchParams.get("limit") || 20)) });
     if (path === "/exec/scan" && method === "POST") {                       // 判定
-      if (r === "viewer") return err(403, "E_PERM", "该角色不允许此操作");
+      if (!["operator", "engineer", "admin"].includes(r)) return err(403, "E_PERM", "该角色不允许扫码判定");
       const decision = evaluate(body.ctx || {});
       db.scans.push(decision);
       return ok(decision);
     }
     if (path === "/exec/dispositions" && method === "POST") {               // 处置
+      if (!["operator", "safety", "engineer", "admin"].includes(r)) return err(403, "E_PERM", "该角色不允许处置");
       const target = db.scans.find((d) => d.decision_id === body.decision_id);
       if (!target) return err(400, "E_SCHEMA", "判定不存在");
       if (target.requires_human && (!body.operator || !body.reason || !body.confirmed_at)) {

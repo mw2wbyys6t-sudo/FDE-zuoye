@@ -15,7 +15,7 @@ from app.harness.guards import GuardError, check_permission      # 权限闸门
 
 router = APIRouter(prefix="/v1/exec", tags=["execution"])        # 路由前缀
 SCAN_ROLES = ("operator", "engineer", "admin")                    # 可扫码角色
-VIEW_ROLES = ("engineer", "safety", "admin")                      # 可看指标角色
+VIEW_ROLES = ("operator", "engineer", "safety", "admin")           # 可看指标角色（复核员需看本人闭环率）
 
 
 class ScanIn(BaseModel):                                         # 扫码请求

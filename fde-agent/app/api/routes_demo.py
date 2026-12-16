@@ -181,7 +181,7 @@ def llm_health(role: str = Depends(ROLE_DEP)) -> Dict[str, Any]:
     出参：统一三键结构，data 为探测结果。
     失败行为：无权限 403；探测失败通过 data.reachable=false 表达。
     """
-    _guard(role)                                                 # 权限
+    _guard(role, tuple(ALLOWED_ROLES))                           # 健康状态对全部角色可见
     return ok(factory.probe(CONFIG))                              # 返回探测结果
 
 
@@ -193,7 +193,7 @@ def warmup(role: str = Depends(ROLE_DEP)) -> Dict[str, Any]:
     出参：统一三键结构，data 含 warmed 与 latency_ms。
     失败行为：无权限 403；模型不可用时 warmed=false，不抛异常。
     """
-    _guard(role)                                                 # 权限
+    _guard(role)                                                 # 预热会调用模型，仅保留可扫码角色
     client = factory.build_client(CONFIG)                        # 取客户端
     if client is None:                                           # fake 模式无需预热
         return ok({"warmed": False, "reason": "provider=fake", "latency_ms": 0})

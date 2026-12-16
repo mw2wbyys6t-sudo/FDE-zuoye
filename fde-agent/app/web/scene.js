@@ -13,6 +13,10 @@ const USER = (() => {
   try { return JSON.parse(localStorage.getItem(KEY_USER) || "{}"); } catch (e) { return {}; }
 })();
 const ROLE = USER.role || "engineer";                      // 缺省按工程角色请求，服务端以令牌为准
+// 三维页能力矩阵：与 /v1/demo 的服务端限制保持一致，只控制入口呈现
+const CAN_SCAN = ["operator", "engineer", "admin"].includes(ROLE);       // 可运行波次/扫码
+const CAN_DISPOSE = ["operator", "safety", "engineer", "admin"].includes(ROLE);   // 可登记处置
+const ROLE_LABEL = { viewer: "只读参观", operator: "复核员", safety: "班组长", engineer: "工程师", admin: "管理员" }[ROLE] || ROLE;
 const $ = (sel) => document.querySelector(sel);            // 选择器简写
 const state = {                                            // 页面状态
   cases: [], boxes: [], model: null, running: false,       // 样本、箱子、模型信息、运行锁
@@ -362,6 +366,10 @@ async function placeBox(box, level) {
 async function scanCase(box) {
   const item = box.userData.item;
   const bizId = item.biz_id;
+  if (!CAN_SCAN) {                                             // 只读/班组长不能发起新判定
+    toast(`${ROLE_LABEL}无扫码权限，可使用「回放最近波次」查看历史结果`);
+    return null;
+  }
   if (state.scanned[bizId]) return state.scanned[bizId];      // 已判定过的不重复调
 
   await tweenTo(box, new THREE.Vector3(CHECK_X, 0, LANE_Z), 0.85);   // 送到扫码位
@@ -431,6 +439,10 @@ function resetScene() {
 // 打开处置表单：只对已判定为挂起且尚未处置的票生效
 function openDispose(box) {
   const data = box.userData.data;
+  if (!CAN_DISPOSE) {                                          // 参观者只读
+    toast("当前角色只能查看判定，不能登记处置");
+    return;
+  }
   if (!data || box.userData.level !== "hold" || box.userData.disposed) return;
   state.active = box;
   updateVerdict(data);                                                             // 判定卡切到待处置这票
@@ -594,6 +606,10 @@ function renderCases() {
     row.append(zone, sku, st);
     row.addEventListener("click", () => {                      // 点击列表 = 点击箱子
       const box = state.boxes[index];
+      if (!CAN_SCAN) {                                          // 无扫码权限时只展示说明
+        toast(`${ROLE_LABEL}仅可查看；历史波次请点「回放最近波次」`);
+        return;
+      }
       if (box) scanCase(box);
     });
     host.appendChild(row);
@@ -740,6 +756,23 @@ async function refreshHealth() {
 
 /* ------------------------------------------------------------------ 启动 */
 
+// 按角色显示三维页操作：参观者只读，班组长可回放与处置但不能发起新判定
+function applyRoleControls() {
+  $("#btn-run").hidden = !CAN_SCAN;                            // 运行波次 = 批量扫码
+  $("#dispose").hidden = true;                                 // 初始不显示处置表单
+  if (!CAN_DISPOSE) {
+    $("#btn-d-submit").hidden = true;                          // 参观者不能提交处置
+    $("#btn-d-cancel").hidden = true;
+  }
+  const hint = document.querySelector(".replay-hint");          // 左下提示行
+  if (hint) {
+    hint.innerHTML = "当前身份：<b>" + ROLE_LABEL + "</b> · " +
+      (CAN_SCAN ? "可扫码与运行波次" : "仅查看与回放历史波次") +
+      (CAN_DISPOSE ? " · 可登记处置" : " · 不可处置") +
+      " · 回放进度 <b id=\"k-replay\">0/0</b>";                // 保留回放进度节点
+  }
+}
+
 async function init() {
   try {
     const data = await api("/demo/scene");                     // 后端下发场景
@@ -751,9 +784,10 @@ async function init() {
     renderCases();
     updateStats(null);
     refreshHealth();
-    if ((state.model || {}).provider !== "fake") {             // 接真实模型时后台预热，首次扫码不用等加载
+    if (CAN_SCAN && (state.model || {}).provider !== "fake") {  // 只有会发起扫码的角色才预热模型
       api("/demo/warmup", { method: "POST", body: {} }).catch(() => {});
     }
+    applyRoleControls();                                        // 按角色裁剪按钮与提示
   } catch (err) {
     setChip("#dot-api", "#txt-api", "err", "后端未连接");
     toast(`场景加载失败：${err.message}`);

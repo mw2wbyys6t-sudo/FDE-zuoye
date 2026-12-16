@@ -113,6 +113,35 @@ class Orchestrator:                                          # 编排器
             raise OrchestratorError(E.E_SCHEMA, "任务不存在：%s" % task_id)   # 抛出
         return json.loads(path.read_text(encoding="utf-8"))    # 解析
 
+    def list_tasks(self, limit: int = 50, state: str = "") -> List[Dict[str, Any]]:   # 列表
+        """按更新时间倒序返回任务摘要，供签核台与任务切换使用。
+
+        入参：limit 最多返回条数；state 可选状态过滤（如 awaiting_gate）。
+        出参：摘要列表，每项含 task_id/state/role/gate/done_steps/updated_at。
+        失败行为：单个任务文件损坏时跳过该文件，不影响其它任务。
+        """
+        records: List[Dict[str, Any]] = []                     # 结果
+        for path in self.root.glob("task-*.json"):            # 遍历任务文件
+            try:                                              # 损坏文件不应拖垮整个列表
+                record = json.loads(path.read_text(encoding="utf-8"))   # 解析
+            except (OSError, json.JSONDecodeError):            # 读失败或内容损坏
+                continue                                      # 跳过
+            if state and record.get("state") != state:         # 状态过滤
+                continue                                      # 跳过
+            gate = record.get("gate") or {}                    # 闸门可能为空
+            records.append({
+                "task_id": record.get("task_id", path.stem),   # 编号
+                "state": record.get("state", ""),              # 状态
+                "role": record.get("role", ""),                # 创建角色
+                "done_steps": record.get("done_steps", []),    # 已完成步骤
+                "updated_at": record.get("updated_at", ""),    # 更新时间
+                "gate_status": gate.get("status", ""),         # 闸门状态
+                "gate_reason": gate.get("reason", ""),         # 签核原因
+                "decided_by": gate.get("decided_by", ""),      # 处理人
+            })
+        records.sort(key=lambda item: item.get("updated_at", ""), reverse=True)   # 新任务在前
+        return records[:max(1, min(int(limit), 200))]          # 限制上限
+
     def run(self, task_id: str, steps: Optional[List[str]] = None) -> Dict[str, Any]:   # 执行
         """按步执行，已完成且输入未变则直接复用。
 

@@ -13,11 +13,11 @@
       <span class="dot"></span>
       <span>FDE Console</span>
     </div>
-    <button class="nav-item active" data-view="overview">概览</button>
-    <button class="nav-item" data-view="tasks">任务编排</button>
-    <button class="nav-item" data-view="wiki">知识 Wiki</button>
-    <button class="nav-item" data-view="memory">记忆与审计</button>
-    <button class="nav-item" data-view="exec">现场执行</button>
+    <button class="nav-item active" data-view="overview" data-roles="viewer,operator,safety,engineer,admin">概览</button>
+    <button class="nav-item" data-view="tasks" data-roles="operator,safety,engineer,admin">任务编排</button>
+    <button class="nav-item" data-view="wiki" data-roles="viewer,operator,safety,engineer,admin">知识 Wiki</button>
+    <button class="nav-item" data-view="memory" data-roles="viewer,operator,safety,engineer,admin">记忆与审计</button>
+    <button class="nav-item" data-view="exec" data-roles="operator,safety,engineer,admin">现场执行</button>
     <a class="nav-item nav-link" href="./scene.html" target="_blank" rel="noreferrer">三维仿真 ↗</a>
     <div class="nav-foot">
       <a href="/docs" target="_blank" rel="noreferrer">API 文档</a>
@@ -45,16 +45,26 @@
     </header>
 
     <div class="view" id="view-overview">
-      <div class="grid cards">
-        <article class="card"><h3>服务状态</h3><p class="metric" id="m-health">—</p><p class="hint" id="m-env">—</p></article>
-        <article class="card"><h3>知识库事实</h3><p class="metric" id="m-facts">—</p><p class="hint" id="m-dims">—</p></article>
-        <article class="card"><h3>记忆条目</h3><p class="metric" id="m-mem">—</p><p class="hint" id="m-conflict">—</p></article>
-        <article class="card"><h3>Wiki 页面</h3><p class="metric" id="m-wiki">—</p><p class="hint">用户模式仅显示已发布</p></article>
+      <article class="card role-banner">
+        <div>
+          <h3 id="role-title">工作台</h3>
+          <p class="lead" id="role-mission">—</p>
+        </div>
+        <div class="row-actions" id="role-shortcuts"></div>
+      </article>
+      <div class="grid cards" id="overview-cards">
+        <article class="card" data-card="health"><h3>服务状态</h3><p class="metric" id="m-health">—</p><p class="hint" id="m-env">—</p></article>
+        <article class="card" data-card="kb"><h3>知识库事实</h3><p class="metric" id="m-facts">—</p><p class="hint" id="m-dims">—</p></article>
+        <article class="card" data-card="mem"><h3>记忆条目</h3><p class="metric" id="m-mem">—</p><p class="hint" id="m-conflict">—</p></article>
+        <article class="card" data-card="wiki"><h3>Wiki 页面</h3><p class="metric" id="m-wiki">—</p><p class="hint" id="m-wiki-hint">当前角色可见的已发布页面</p></article>
+        <article class="card" data-card="scans" hidden><h3>判定次数</h3><p class="metric" id="m-scans">—</p><p class="hint" id="m-scans-sub">—</p></article>
+        <article class="card" data-card="holds" hidden><h3>未闭环挂起</h3><p class="metric" id="m-holds">—</p><p class="hint" id="m-holds-sub">—</p></article>
+        <article class="card" data-card="tasks" hidden><h3>待签核任务</h3><p class="metric" id="m-gates">—</p><p class="hint" id="m-gates-sub">—</p></article>
       </div>
       <article class="card">
-        <h3>快速说明</h3>
-        <p class="hint">1) 在「任务编排」新建任务并执行四步，状态停在待签核；2) 退出后用 leader 或 admin 账号登录签核；3) 「知识 Wiki」管理员模式可创建、发布、回滚。</p>
-        <p class="hint">所有接口返回统一结构 {ok,data,error}；身份由登录账号绑定，接口用 Authorization 令牌携带，角色不再由前端自行切换。</p>
+        <h3>本角色操作指引</h3>
+        <ul class="list" id="role-guide"></ul>
+        <p class="hint">所有角色共享服务状态、知识库、记忆检索与已发布 Wiki；完整部署另含三维仿真。写操作和签核由服务端再次校验，绕过页面也无法越权。</p>
       </article>
     </div>
 
@@ -63,12 +73,18 @@
         <div class="row">
           <h3>任务编排</h3>
           <div class="row-actions">
-            <button class="btn primary" id="btn-create">新建任务</button>
-            <button class="btn" id="btn-run">执行四步</button>
+            <button class="btn primary" id="btn-create" data-roles="engineer,admin">新建任务</button>
+            <button class="btn" id="btn-run" data-roles="engineer,admin">执行四步</button>
             <button class="btn" id="btn-refresh">刷新</button>
           </div>
         </div>
         <p class="hint">状态机：created → conflicts_ready → baseline_ready → design_ready → verified → awaiting_gate → approved / rejected</p>
+        <div class="row">
+          <label class="field"><span>任务</span>
+            <select id="task-picker" class="input"><option value="">选择最近任务…</option></select>
+          </label>
+          <button class="btn" id="btn-my-gates" data-roles="safety,admin">只看待签核</button>
+        </div>
         <div class="kv" id="task-meta">尚未创建任务</div>
         <div class="steps" id="task-steps"></div>
       </article>
@@ -84,10 +100,10 @@
         <h4>待核实问题</h4><ul id="d-questions" class="list"></ul>
       </article>
 
-      <article class="card" id="task-gate" hidden>
-        <h3>人工签核</h3>
+      <article class="card" id="task-gate" data-roles="safety,admin" hidden>
+        <h3>人工签核（仅班组长 / 管理员）</h3>
         <p class="hint" id="g-reason"></p>
-        <div class="row">
+        <div class="row" id="g-actions">
           <input id="g-note" class="input" placeholder="签核说明（可选）">
           <button class="btn primary" id="btn-approve">批准</button>
           <button class="btn danger" id="btn-reject">驳回</button>
@@ -101,8 +117,8 @@
         <div class="row">
           <h3>知识 Wiki</h3>
           <div class="seg" id="wiki-mode">
-            <button class="seg-item active" data-mode="user">用户模式</button>
-            <button class="seg-item" data-mode="admin">管理员模式</button>
+            <button class="seg-item active" data-mode="user">阅读模式</button>
+            <button class="seg-item" data-mode="admin" data-roles="engineer,admin">编辑模式</button>
           </div>
         </div>
         <p class="hint" id="wiki-hint">用户模式只读已发布且当前角色可见的页面。</p>
@@ -130,14 +146,14 @@
       <article class="card">
         <div class="row"><h3>记忆</h3><button class="btn" id="btn-mem-stats">刷新统计</button></div>
         <p class="kv" id="mem-stats">—</p>
-        <div class="form">
+        <div class="form" data-roles="engineer,admin">
           <label class="field"><span>层</span><select id="mem-layer"><option value="working">working</option><option value="episodic">episodic</option><option value="semantic">semantic</option><option value="procedural">procedural</option></select></label>
           <label class="field wide"><span>正文</span><input id="mem-text" class="input" placeholder="错发主因在拣选"></label>
           <label class="field"><span>事实编号</span><input id="mem-refs" class="input" placeholder="f10"></label>
           <label class="field"><span>已核验</span><select id="mem-verified"><option value="false">否</option><option value="true">是</option></select></label>
         </div>
         <div class="row">
-          <button class="btn primary" id="btn-mem-write">写入</button>
+          <button class="btn primary" id="btn-mem-write" data-roles="engineer,admin">写入</button>
           <input id="mem-query" class="input" placeholder="检索关键词">
           <button class="btn" id="btn-mem-search">检索</button>
         </div>
@@ -145,8 +161,8 @@
         <ul class="list" id="mem-hits"></ul>
       </article>
 
-      <article class="card">
-        <div class="row"><h3>Wiki 审计</h3><button class="btn" id="btn-audit">加载审计</button></div>
+      <article class="card" id="wiki-audit-card" data-roles="admin">
+        <div class="row"><h3>Wiki 审计（仅管理员）</h3><button class="btn" id="btn-audit">加载审计</button></div>
         <table class="table"><thead><tr><th>时间</th><th>动作</th><th>页面</th><th>角色</th><th>版本</th></tr></thead><tbody id="audit-body"></tbody></table>
       </article>
     </div>
@@ -158,7 +174,7 @@
         <article class="card"><h3>闭环率</h3><p class="metric" id="x-closure">—</p><p class="hint">挂起处置完成比例</p></article>
       </div>
 
-      <article class="card">
+      <article class="card" id="x-terminal-card" data-roles="operator,engineer,admin">
         <div class="row"><h3>终端模拟</h3><button class="btn" id="btn-x-metrics">刷新指标</button></div>
         <p class="hint">选择当前现场情况，系统据此出核对提示；不确定就选「正常拣选」。</p>
         <div class="row" id="x-scenes">
@@ -185,6 +201,11 @@
             <label class="field"><span>说明随单</span><select id="x-attached"><option value="true">是</option><option value="false">否</option></select></label>
           </div>
         </details>
+      </article>
+
+      <article class="card" id="x-readonly-tip" data-roles="safety" hidden>
+        <h3>班组长视角</h3>
+        <p class="hint">本页只展示判定与闭环指标。扫码由复核员/工程师执行；需要人工处置时，可在「三维仿真」的异常区登记，或由复核员在现场终端处理。</p>
       </article>
 
       <article class="card" id="x-result" hidden>

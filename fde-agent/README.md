@@ -25,12 +25,22 @@ set LLM_PRIMARY_MODEL=qwen2.5:3b-instruct-q4_K_M
 
 不设置时 `provider: fake`，全链路走规则文案，适合离线自测。
 
-控制台四个视图：概览（健康 / 知识库 / 记忆 / 页面）、任务编排（新建 → 执行四步 → 签核）、知识 Wiki（用户 / 管理员模式）、记忆与审计。右上角显示当前登录账号，退出后可换账号登录；角色由账号绑定，生产环境身份须由网关注入。
+控制台按角色显示不同工作台，同时保留公共内容（服务状态、知识库、记忆统计与检索、当前角色可见的已发布 Wiki、三维场景）：
+
+| 账号 / 角色 | 登录后可见的专属内容 | 不可执行的操作 |
+|---|---|---|
+| viewer / 参观者 | 只读概览、可见 Wiki、记忆检索；三维页可查看与回放 | 任务、现场判定、写记忆、编辑 Wiki、审计、处置 |
+| inspector / operator 复核员 | 现场终端、扫码判定、处置闭环、判定与未闭环指标；任务只读 | 创建/执行任务、签核、写记忆、编辑 Wiki、审计 |
+| leader / safety 班组长 | 待签核任务列表、批准/驳回、未闭环与超时指标、三维处置 | 建任务/执行编排、扫码、写记忆、编辑 Wiki、审计 |
+| engineer / 工程师 | 创建/执行编排、方案与核验、Wiki 草稿编辑、写记忆、扫码 | 人工签核、Wiki 发布/回滚、审计 |
+| admin / 管理员 | 全部入口，含签核、Wiki 发布/回滚与审计 | 无（仍受证据与边界闸门约束） |
+
+右上角显示当前登录账号，角色下拉在登录后隐藏；退出可换账号。任务页提供最近任务下拉与「只看待签核」，因此退出换 leader/admin 后能直接找到工程师创建的任务。前端按 `data-roles` 统一裁剪入口，后端各路由仍独立校验，手动调用接口不能越权。生产环境身份须由网关注入。
 
 ## 自测
 
 ```bash
-pytest -q                            # 100 项单元测试（含三维仿真 15 项、登录 10 项）
+pytest -q                            # 106 项单元/接口测试（含三维仿真、登录、五角色工作台）
 python scripts/verify_p0.py          # 10 项 Harness 端到端验证
 python scripts/verify_p1.py          # 12 项知识库验证（解析/四维/持久化/检索/权限）
 python scripts/verify_p2.py          # 18 项记忆与 Wiki 验证（分层/冲突/双模式/回滚/审计）
@@ -78,12 +88,13 @@ python scripts/check_line_comments.py   # 行注释覆盖率 ≥ 0.95
 | POST | `/v1/agents/verify` | 核验一组结论是否带真实事实编号 |
 | POST | `/v1/agents/pipeline` | 冲突 → 基线 → 核验 一次跑完 |
 | POST | `/v1/tasks` | 创建编排任务（engineer / admin） |
+| GET | `/v1/tasks?state=awaiting_gate&limit=50` | 最近任务摘要；可按状态过滤，供跨账号签核与任务切换 |
 | POST | `/v1/tasks/{id}/run` | 按步执行，已完成步骤自动复用（幂等） |
 | GET | `/v1/tasks/{id}` | 查看状态、产物与历史 |
 | POST | `/v1/tasks/{id}/gate/decide` | 人工签核，仅 safety / admin |
 | POST | `/v1/exec/scan` | 现场判定：R1 规格差异 / R2 取消 / R3 说明随单 / R4 系统不可用 |
 | POST | `/v1/exec/dispositions` | 处置闭环；挂起单必须带原因、接手人、确认时间 |
-| GET | `/v1/exec/metrics` | 判定数、提示/挂起、未闭环、闭环率、分规则命中 |
+| GET | `/v1/exec/metrics` | 判定数、提示/挂起、未闭环、闭环率、分规则命中（operator / safety / engineer / admin） |
 | GET | `/v1/exec/events` | 执行事件流（扫码与处置），供排查与回放 |
 | POST | `/v1/exec/import` | 导入现场导出 CSV，返回条数与回放指标（engineer / admin） |
 | GET | `/v1/demo/scene` | 三维仿真场景：工位、6 条样本、规则目录与模型信息 |
