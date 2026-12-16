@@ -28,7 +28,7 @@ def test_ui_index_served():                                    # 首页
     """
     resp = client.get("/ui/")                                   # 访问首页
     assert resp.status_code == 200                              # 成功
-    assert "FDE Agent Console" in resp.text                     # 标题正确
+    assert "仓鉴 CangJian" in resp.text                          # 标题为产品名
 
 
 def test_assets_served():                                      # 静态资源

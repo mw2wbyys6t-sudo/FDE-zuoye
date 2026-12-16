@@ -3,7 +3,7 @@
 
 from pathlib import Path                                   # 路径校验
 from typing import Any, Dict, List, Optional                # 类型标注
-from fastapi import APIRouter, Depends, HTTPException       # 路由与依赖
+from fastapi import APIRouter, Depends, HTTPException, Query   # 路由与依赖
 from pydantic import BaseModel, Field                       # 请求体契约
 from app.api.envelope import ok                             # 统一响应
 from app.deps import ALLOWED_ROLES, KB, ROLE_DEP            # 依赖单例
@@ -39,6 +39,49 @@ def stats(role: str = Depends(ROLE_DEP)) -> Dict[str, Any]:
     except GuardError as exc:                                # 无权限
         raise HTTPException(status_code=403, detail=exc.msg)  # 交给统一处理器
     return ok(KB.stats())                                 # 返回统计
+
+
+def _fact_brief(fact) -> Dict[str, Any]:                       # 对外事实摘要
+    """裁剪事实字段，避免把受访者姓名和本地来源路径带到页面。
+
+    入参：fact 领域事实对象。
+    出参：仅含业务原文与追溯所需字段的字典。
+    失败行为：不抛异常。
+    """
+    return {"fact_id": fact.fact_id, "statement": fact.statement,
+            "dimension": fact.dimension.value, "confidence": fact.confidence.value,
+            "version": fact.version, "source_type": fact.source_type}
+
+
+@router.get("/facts")                                        # 批量事实依据
+def list_facts(ids: str = Query(default="f00,f02,f12,f31,f51,f53", max_length=300),
+               role: str = Depends(ROLE_DEP)) -> Dict[str, Any]:
+    """按编号批量返回当前角色可见的访谈事实，供经营基线与口径卡片追溯。
+
+    入参：ids 逗号分隔的事实编号；role 角色。
+    出参：统一三键结构，data.items 只含存在且对该角色可见的事实。
+    失败行为：无合法角色 403；未知或不可见编号直接省略，不泄露其内容。
+    """
+    check_permission(role, ALLOWED_ROLES)                    # 白名单
+    wanted = {item.strip() for item in ids.split(",") if item.strip()}   # 去重编号
+    items = [_fact_brief(fact) for fact in KB.facts
+             if fact.fact_id in wanted and role in fact.roles_visible]   # 可见且裁剪后返回
+    return ok({"items": items, "count": len(items)})          # 统一结构
+
+
+@router.get("/facts/{fact_id}")                              # 单条事实依据
+def get_fact(fact_id: str, role: str = Depends(ROLE_DEP)) -> Dict[str, Any]:
+    """按编号返回当前角色可见的访谈事实，供页面指标追溯原文。
+
+    入参：fact_id 事实编号（如 f00）；role 角色。
+    出参：统一三键结构，data 含事实原文、来源、证据等级与可见角色。
+    失败行为：不存在或对当前角色不可见均返回 404 语义，避免借编号探测受限事实。
+    """
+    check_permission(role, ALLOWED_ROLES)                    # 白名单
+    fact = next((item for item in KB.facts if item.fact_id == fact_id), None)   # 查找
+    if fact is None or role not in fact.roles_visible:        # 不存在或不可见
+        raise HTTPException(status_code=404, detail="事实不存在或对当前角色不可见")   # 统一错误体
+    return ok(_fact_brief(fact))                              # 返回裁剪后的业务原文
 
 
 @router.post("/ingest")                                     # 入库

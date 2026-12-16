@@ -3,42 +3,43 @@ const $ = (sel) => document.querySelector(sel);                 // 选择器简�
 const KEY_TOKEN = "fde.token";                                  // 登录令牌存储键
 const KEY_USER = "fde.user";                                    // 登录用户存储键
 const state = { role: "engineer", view: "overview", taskId: "", wikiMode: "user", slug: "", decisionId: "", gateOnly: false }; // 页面状态
+const MEMORY_LAYER_NAMES = { working: "当班临时", episodic: "单次交接", semantic: "已核验结论", procedural: "流程规则" }; // 记忆层业务名
 
 // 角色能力矩阵：只负责界面呈现；真正的权限仍由后端各路由二次校验
 const ROLE_META = {
   viewer: {
     title: "参观者 · 只读工作台",
     mission: "查看服务、知识与已发布规则，不参与现场判定和任务操作。",
-    cards: ["health", "kb", "mem", "wiki"],
+    cards: ["wiki"],
     guide: ["浏览知识库事实与当前角色可见的已发布 Wiki。", "在「记忆与审计」中检索已共享的记忆条目。", "三维场景可旋转查看并回放历史波次，但不能扫码或处置。"],
     shortcuts: [{ view: "wiki", text: "打开知识 Wiki" }, { view: "memory", text: "检索记忆" }],
   },
   operator: {
     title: "复核员 · 现场工作台",
     mission: "执行扫码判定、登记挂起处置，并跟踪自己班组的未闭环票据。",
-    cards: ["health", "kb", "mem", "wiki", "scans", "holds"],
-    guide: ["在「现场执行」选择现场情形后执行判定；挂起票必须补齐接手人、原因、确认时间。", "「任务编排」可查看方案与签核进度，但不能新建、执行或签核任务。", "三维场景中可运行波次、点击红箱登记处置；Wiki 与记忆为只读。"],
+    cards: ["wiki", "scans", "holds"],
+    guide: ["先看待接手异常票：取消单交波次计划员核对，系统中断按上一份只读快照继续，恢复后去重补齐。", "扫码后按提示核对规格、取消状态和随单说明；挂起票必须填接手人、原因、确认时间，不能只写“已转交”。", "方案与签核页只查看方案和进度；三维场景可运行波次、点击红箱登记处置。"],
     shortcuts: [{ view: "exec", text: "进入现场执行" }, { view: "scene", text: "打开三维仿真" }],
   },
   safety: {
     title: "班组长 · 签核与闭环工作台",
     mission: "处理待签核编排、跟进未闭环与超时挂起；不负责建任务和知识编辑。",
-    cards: ["health", "kb", "mem", "wiki", "scans", "holds", "tasks"],
-    guide: ["在「任务编排」的任务下拉中选择 awaiting_gate 任务，核对方案后批准或驳回。", "在「现场执行」查看判定、未闭环与超时情况；扫码由复核员或工程师完成。", "三维场景可回放波次并处置挂起票；Wiki 只读，审计仅管理员可见。"],
+    cards: ["wiki", "scans", "holds", "tasks"],
+    guide: ["在「方案与签核」点「只看待签核」，核对试点范围、验收口径、停止条件和异常责任人后批准或驳回。", "跟进未闭环与超时异常：先明确实际处理人和下一责任人，对方确认接手后才算交接完成。", "现场页只看闭环指标；新扫码由复核员或工程师完成。三维场景可回放波次并处置挂起票。"],
     shortcuts: [{ view: "tasks", text: "处理待签核任务" }, { view: "exec", text: "查看现场闭环" }],
   },
   engineer: {
     title: "工程师 · 编排与知识工作台",
     mission: "创建并执行编排、核对冲突与方案、维护 Wiki 草稿和工程记忆。",
-    cards: ["health", "kb", "mem", "wiki", "scans", "holds"],
-    guide: ["在「任务编排」新建任务并执行四步，核验通过后交由 safety/admin 签核。", "「知识 Wiki」编辑模式可创建草稿，但发布与回滚需管理员。", "可写入工程记忆、扫码验证规则和导入历史数据；不能代替班组长签核。"],
+    cards: ["wiki", "scans", "holds"],
+    guide: ["在「任务编排」新建并执行方案核对，重点处理错发率/完成时点等口径冲突，补齐证据后交班组长签核。", "核对 WMS、OMS、手持终端的数据截止时间与版本；接口中断时标注“暂未更新”，不得当作实时状态。", "Wiki 编辑模式可维护规则草稿，发布与回滚需管理员；扫码验证只做提示，不回写库存或业务库。"],
     shortcuts: [{ view: "tasks", text: "新建并执行任务" }, { view: "wiki", text: "编辑 Wiki 草稿" }, { view: "scene", text: "三维规则验证" }],
   },
   admin: {
     title: "管理员 · 全量运营工作台",
     mission: "拥有编排、现场、知识发布、审计与签核的全部入口。",
-    cards: ["health", "kb", "mem", "wiki", "scans", "holds", "tasks"],
-    guide: ["可创建/执行任务，也可直接批准或驳回待签核项。", "Wiki 编辑模式可创建、发布、回滚；「记忆与审计」可查看完整审计。", "现场执行支持扫码、处置与指标查看；所有写操作仍会经过服务端校验。"],
+    cards: ["wiki", "scans", "holds", "tasks"],
+    guide: ["确认试点范围固定为一个仓区，验收同时看错发率下降、复核漏扫为零和安全规程未放宽。", "处理待签核方案、发布作业规则并查看审计；涉及资产变更、对外承诺仍须对应负责人确认。", "跟踪取消延迟、未闭环和超时异常；所有操作保留业务编号、资料版本、人工改动与签核记录。"],
     shortcuts: [{ view: "tasks", text: "任务与签核" }, { view: "wiki", text: "发布 Wiki" }, { view: "memory", text: "查看审计" }],
   },
 };
@@ -87,6 +88,9 @@ function applyRole() {
   if (window.FDE_STATIC_DEMO) {                                 // 隐藏侧边栏三维链接
     document.querySelectorAll('.nav-link[href="./scene.html"]').forEach((a) => { a.hidden = true; });
   }
+  document.querySelectorAll("[data-shortcut-target]").forEach((btn) => {   // 风险卡跳转到方案口径
+    btn.onclick = () => switchView(btn.dataset.shortcutTarget);
+  });
   // 原因：角色由登录账号绑定，仍显示可编辑下拉会让用户误以为能越权切换
   $("#role-field").hidden = !!getToken();                       // 登录后隐藏角色下拉，仅保留用户标签
 }
@@ -146,8 +150,8 @@ function switchView(view) {
   document.querySelectorAll(".view").forEach((el) => {                 // 视图显隐
     el.classList.toggle("hidden", el.id !== "view-" + view);
   });
-  $("#crumbs").textContent = ({ overview: "概览", tasks: "任务编排", wiki: "知识 Wiki",
-    memory: "记忆与审计", exec: "现场执行" })[view];               // 面包屑
+  $("#crumbs").textContent = ({ overview: "现场概览", tasks: "方案与签核", wiki: "规则与作业库",
+    memory: "交接记忆与审计", exec: "扫码与异常处置" })[view];         // 面包屑
   const loaders = { overview: loadOverview, tasks: refreshTask, wiki: loadWiki,
     memory: loadMemory, exec: loadExec };                          // 路由表
   loaders[view]?.();                                                    // 触发加载
@@ -162,30 +166,40 @@ async function loadOverview() {
       api("/memory/stats"),                                             // 记忆
       api("/wiki/pages?mode=user"),                                     // 只看当前角色可见的已发布页面
     ];
-    if (can("execMetrics")) requests.push(api("/exec/metrics"));         // 现场指标
-    if (can("gate")) requests.push(api("/tasks?state=awaiting_gate&limit=100"));   // 待签核
-    const [health, kb, mem, wiki, exec, tasks] = await Promise.all(requests);   // 并行拉取
-    $("#m-health").textContent = health.status.toUpperCase();           // 状态值
-    $("#m-env").textContent = "env=" + health.env + " · provider=" + health.model_provider; // 环境
-    $("#m-facts").textContent = kb.facts;                               // 事实数
-    $("#m-dims").textContent = Object.entries(kb.dimensions).map(([k, v]) => k + " " + v).join(" · "); // 维度分布
-    $("#m-mem").textContent = mem.total;                                // 记忆数
-    $("#m-conflict").textContent = "冲突 " + mem.conflicts + " · " + JSON.stringify(mem.layers); // 分层
-    $("#m-wiki").textContent = wiki.count;                              // 页面数
-    $("#m-wiki-hint").textContent = "仅统计当前角色可见的已发布页面";       // 口径说明
+    // 原因：Promise.all 按固定位置解包，无权限项用 null 占位，避免把事实数据误当成现场指标
+    requests.push(can("execMetrics") ? api("/exec/metrics") : Promise.resolve(null));   // 现场指标
+    requests.push(can("gate") ? api("/tasks?state=awaiting_gate&limit=100") : Promise.resolve(null));   // 待签核
+    const factQuery = "/kb/facts?ids=f00,f02,f11,f12,f23,f25,f31,f50,f51,f53";   // 首页需要追溯的访谈依据
+    const [health, kb, mem, wiki, exec, tasks, facts] = await Promise.all(
+      requests.concat([api(factQuery).catch(() => ({ items: [] }))]));  // 事实接口不可用时不阻塞首页
+    $("#m-health").textContent = health.status === "up" ? "正常" : health.status;   // 业务化状态
+    $("#m-env").textContent = "北仑仓演示环境 · " +
+      (["fake", "mock"].includes(health.model_provider) ? "规则判定，未连接真实大模型" : "模型：" + health.model_provider); // 环境说明
+    $("#m-facts").textContent = kb.facts + " 条";                        // 事实数
+    const dimNames = { fact: "业务事实", rule: "规则", indicator: "指标", case: "案例" };   // 维度中文化
+    $("#m-dims").textContent = Object.entries(kb.dimensions).map(([k, v]) => (dimNames[k] || k) + " " + v).join(" · "); // 分布
+    $("#m-mem").textContent = mem.total + " 条";                         // 记忆数
+    $("#m-conflict").textContent = "其中待核对冲突 " + mem.conflicts + " 条";   // 不展示原始 JSON
+    $("#m-wiki").textContent = wiki.count + " 篇";                       // 页面数
+    $("#m-wiki-hint").textContent = "已发布且对本岗位可见；草稿与受限规则不展示"; // 口径说明
     if (exec) {                                                         // 有权限的角色才请求
-      $("#m-scans").textContent = exec.scans;                           // 判定次数
-      $("#m-scans-sub").textContent = "提示 " + exec.hints + " · 挂起 " + exec.holds + " · 闭环率 " +
-        (exec.closure_rate * 100).toFixed(0) + "%";                     // 结构分布
-      $("#m-holds").textContent = exec.unresolved_holds;                // 未闭环
-      $("#m-holds-sub").textContent = "超时 " + exec.overdue_holds + " · 去重命中 " + exec.dedupe_hits; // 阈值
+      $("#m-scans").textContent = exec.scans + " 票";                    // 判定票数
+      $("#m-scans-sub").textContent = "放行 " + exec.pass + " · 提示 " + exec.hints + " · 挂起 " + exec.holds +
+        "；异常闭环率 " + (exec.closure_rate * 100).toFixed(0) + "%（演示事件，非今日生产）";    // 标明演示口径
+      $("#m-holds").textContent = exec.unresolved_holds + " 票";         // 未闭环
+      $("#m-holds-sub").textContent = "超过 " + (exec.overdue_holds >= 0 ? "15 分钟" : "阈值") + "未处理 " +
+        exec.overdue_holds + " 票 · 重复扫码已合并 " + exec.dedupe_hits + " 次"; // 现场阈值
     }
     if (tasks) {                                                        // 签核角色
-      $("#m-gates").textContent = tasks.count;                          // 待签核数
+      $("#m-gates").textContent = tasks.count + " 份";                  // 待签核方案
       $("#m-gates-sub").textContent = tasks.count
-        ? "最近：" + tasks.items[0].task_id + " · " + tasks.items[0].updated_at.slice(5, 16)
-        : "当前没有等待人工签核的任务";                                  // 最近任务
+        ? "最近更新 " + tasks.items[0].updated_at.slice(5, 16).replace("T", " ") + " · 请核对范围、口径与停止条件"
+        : "当前没有等待签核的方案";                                      // 最近任务
     }
+    const factIds = (facts.items || []).map((f) => f.fact_id);            // 可见依据编号
+    $("#baseline-status").textContent = factIds.length
+      ? "已核对本岗位可见访谈依据 " + factIds.join(" / ") + "；数值口径与统计周期以签核后的基线表为准。"
+      : "当前账号只能查看立项摘要，受限访谈原文未展示；完整口径请由工程师或管理员在任务方案中核对。";
     setStatus("已连接", "ok");                                          // 顶栏
   } catch (err) {                                                       // 失败
     setStatus(err.code + "：" + err.message, "err");                     // 显示错误
@@ -217,7 +231,7 @@ async function refreshTask() {
     const options = Array.from($("#task-picker").options).map((o) => o.value).filter(Boolean);
     if (options.length) state.taskId = options[0];                      // 默认第一条（待签核优先由排序/过滤决定）
   }
-  if (!state.taskId) { $("#task-meta").textContent = "暂无任务；工程师或管理员可先创建"; return; } // 无任务
+  if (!state.taskId) { $("#task-meta").textContent = state.gateOnly ? "当前没有等待签核的试点方案" : "暂无核对任务；工程师或管理员可先新建"; return; } // 无任务
   $("#task-picker").value = state.taskId;                               // 同步下拉
   try { renderTask(await api("/tasks/" + state.taskId)); }              // 拉取
   catch (err) { state.taskId = ""; $("#task-meta").textContent = "任务不存在，请重新选择"; } // 失效
@@ -230,8 +244,8 @@ async function loadTaskPicker() {
     const data = await api("/tasks" + query);                           // 拉摘要
     const picker = $("#task-picker");                                   // 下拉节点
     const previous = state.taskId;                                      // 保留当前选择
-    picker.innerHTML = '<option value="">选择最近任务…</option>' + data.items.map((t) =>
-      `<option value="${t.task_id}">${t.task_id} · ${t.state} · ${t.updated_at.slice(5, 16)}</option>`).join("");
+    picker.innerHTML = '<option value="">选择最近方案…</option>' + data.items.map((t) =>
+      `<option value="${t.task_id}">${TASK_STATE_LABELS[t.state] || t.state} · ${t.updated_at.slice(5, 16).replace("T", " ")} · ${t.task_id}</option>`).join("");
     if (previous && data.items.some((t) => t.task_id === previous)) {     // 仍在列表中
       picker.value = previous;                                          // 保持选择
     } else if (state.gateOnly && data.items.length) {                   // 只看待签核时自动选第一条
@@ -246,30 +260,99 @@ async function loadTaskPicker() {
   }
 }
 
-const STEP_ORDER = ["conflicts", "baseline", "design", "verify"];      // 固定步骤
+const STEP_ORDER = [
+  { key: "conflicts", label: "口径冲突" },
+  { key: "baseline", label: "指标基线" },
+  { key: "design", label: "试点方案" },
+  { key: "verify", label: "证据核验" },
+];
+const TASK_STATE_LABELS = {
+  created: "已新建，尚未核对", conflicts_ready: "已识别口径冲突", baseline_ready: "指标基线已整理",
+  design_ready: "试点方案已生成", verified: "证据核验完成", awaiting_gate: "等待人工签核",
+  approved: "已批准，可按试点流程推进", rejected: "已驳回，需修改后重新核对", failed: "执行失败，可重试对应步骤",
+};
+const CONFLICT_KIND = { value: "数值不一致", definition: "完成口径不同", scope: "试点范围分歧" };
+const CONFIDENCE_LABEL = { fact: "访谈事实", estimate: "有依据，口径待核", tbd: "待采集" };
+const BASELINE_UNIT = { 错发率: "%", 装车复核时长: " 分钟", 拣选作业量: " 行/日", 人工重复复核工时: " 人时/日", 取消同步延迟: " 分钟" };   // 数值单位与采集口径对应
+
+// 把事实编号渲染成可点击追溯链接，点击读取原文而不是只显示冰冷编号
+function refsHtml(refs) {
+  return (refs || []).map((id) => `<button class="ref-link" data-fact="${id}" type="button">${id}</button>`).join(" ");
+}
+
+async function showFact(factId) {
+  try {
+    const fact = await api("/kb/facts/" + encodeURIComponent(factId));   // 读取可见原文
+    setStatus("依据 " + factId + "（前期访谈记录）：" + fact.statement, "ok");
+  } catch (err) {
+    setStatus(err.code + "：" + err.message, "err");                     // 不可见或不存在
+  }
+}
+
 function renderTask(task) {
-  $("#task-meta").textContent = "task_id=" + task.task_id + " · state=" + task.state + " · 角色=" + task.role; // 元信息
+  const roleNames = { operator: "复核员", safety: "班组长", engineer: "工程师", admin: "管理员", viewer: "参观者" };   // 创建岗位中文化
+  $("#task-meta").textContent = "方案编号 " + task.task_id + " · 当前状态：" +
+    (TASK_STATE_LABELS[task.state] || task.state) + " · 创建岗位：" + (roleNames[task.role] || task.role); // 业务化元信息
   const done = new Set(task.done_steps || []);                          // 已完成集合
   $("#task-steps").innerHTML = STEP_ORDER.map((s) =>                          // 渲染步骤
-    `<span class="step ${done.has(s) ? "done" : ""}">${s}</span>`).join("");
+    `<span class="step ${done.has(s.key) ? "done" : ""}">${s.label}</span>`).join("");
   const gate = task.gate;                                               // 签核信息
   const canDecide = can("gate");                                        // 当前角色能否签核
   $("#task-gate").hidden = !gate || !canDecide;                         // 无签核权限不显示整张卡
   $("#g-actions").hidden = !gate || gate.status !== "pending";          // 已处理后隐藏操作行
   if (gate) {                                                           // 渲染签核卡
-    $("#g-reason").textContent = "原因：" + gate.reason + " · 需要角色：" + gate.required_roles.join("/");
+    $("#g-reason").textContent = "签核事项：" + gate.reason + " · 责任岗位：" +
+      gate.required_roles.map((r) => r === "safety" ? "安全/班组长" : "管理员").join(" / ");
     $("#g-result").textContent = gate.status === "pending"
-      ? (canDecide ? "当前账号可签核。" : "等待班组长或管理员处理。")
-      : "已由 " + gate.decided_by + " 于 " + gate.decided_at + " 处理";
+      ? (canDecide ? "请确认已查看上方冲突、基线、停止条件与证据缺口，再决定批准或驳回。" : "等待班组长或管理员处理。")
+      : "已由 " + gate.decided_by + " 于 " + String(gate.decided_at).replace("T", " ").slice(0, 19) + " 处理；说明：" + (gate.note || "无");
   }
+
+  const conflicts = task.payload?.conflicts?.conflicts || [];           // 冲突列表
+  $("#task-conflicts").hidden = !done.has("conflicts");                 // 执行过该步才显示
+  $("#t-conflicts").innerHTML = conflicts.length ? conflicts.map((c) => `<tr>
+    <td>${CONFLICT_KIND[c.kind] || c.kind}</td><td><b>${c.metric}</b></td>
+    <td>${c.values.map((v) => `<div>“${v}”</div>`).join("")}</td>
+    <td>${c.question}</td><td>${refsHtml(c.fact_refs)}</td></tr>`).join("")
+    : '<tr><td colspan="5" class="hint">未发现冲突；仍需按基线表确认分母、周期与责任人。</td></tr>';
+
+  const baseline = task.payload?.baseline;                              // 指标基线
+  $("#task-baseline").hidden = !baseline;                               // 有基线才显示
+  if (baseline) {
+    $("#t-baseline").innerHTML = baseline.rows.map((r) => `<tr>
+      <td><b>${r.indicator}</b><br><span class="tag">${CONFIDENCE_LABEL[r.level] || r.level}</span></td>
+      <td class="metric-small">${r.current}${r.current === "TBD" ? "" : (BASELINE_UNIT[r.indicator] || "")}</td>
+      <td>${r.molecule}<br><span class="hint">分母：${r.denominator} · 周期：${r.period}</span></td>
+      <td>${r.source}<br><span class="hint">出数责任人：${r.owner}</span></td>
+      <td>${refsHtml(r.evidence)}<br><span class="hint">${(r.gaps || []).join("；")}</span></td>
+    </tr>`).join("");
+  }
+
   const design = task.payload?.design;                                  // 方案
   $("#task-design").hidden = !design;                                   // 有方案才显示
-  if (!design) return;                                                  // 提前结束
-  $("#d-scope").textContent = design.pilot_scope;                       // 范围
-  $("#d-rules").innerHTML = design.rules.map((r) => `<li>${r.rule_id} ${r.trigger}</li>`).join("");       // 规则
-  $("#d-accept").innerHTML = design.acceptance.map((x) => `<li>${x}</li>`).join("");                     // 验收
-  $("#d-boundary").innerHTML = design.boundary.map((x) => `<li>${x}</li>`).join("");                     // 边界
-  $("#d-questions").innerHTML = (design.open_questions || []).slice(0, 6).map((x) => `<li>${x}</li>`).join(""); // 待答
+  if (design) {
+    $("#d-scope").textContent = design.pilot_scope;                     // 范围
+    $("#d-rules").innerHTML = design.rules.map((r) => `<li><b>${r.rule_id} ${r.trigger}</b><br>提示：${r.output}<br>兜底：${r.fallback} ${refsHtml(r.fact_refs)}</li>`).join("");
+    $("#d-accept").innerHTML = design.acceptance.map((x) => `<li>${x}</li>`).join("");
+    $("#d-boundary").innerHTML = design.boundary.map((x) => `<li>${x}</li>`).join("");
+    $("#d-stop").innerHTML = (design.stop_conditions || []).map((x) => `<li>${x}</li>`).join("");
+    $("#d-interfaces").innerHTML = (design.interfaces || []).map((x) => `<li>${x}</li>`).join("");
+    $("#d-why").innerHTML = (design.why || []).map((x) => `<li>${x}</li>`).join("");
+    $("#d-questions").innerHTML = (design.open_questions || []).slice(0, 8).map((x) => `<li>${x}</li>`).join("");
+  }
+
+  const verify = task.payload?.verify;                                  // 核验
+  $("#task-verify").hidden = !verify;                                   // 有核验才显示
+  if (verify) {
+    $("#v-summary").textContent = verify.passed
+      ? "方案中的结论均能追溯到现有事实编号，但 TBD 口径仍需业务方补齐。"
+      : "存在缺失或无法追溯的证据，请处理下列核验项后再签核。";
+    $("#v-items").innerHTML = (verify.items || []).map((v) =>
+      `<li><b>${v.passed ? "通过" : "需处理"} · ${v.target}</b>：${v.reason}${(v.missing || []).length ? "；缺失 " + v.missing.join(",") : ""}</li>`).join("");
+  }
+  document.querySelectorAll(".ref-link").forEach((btn) => {             // 事实编号点击追溯
+    btn.onclick = () => showFact(btn.dataset.fact);
+  });
 }
 
 async function decideGate(decision) {
@@ -294,9 +377,9 @@ async function loadWiki() {
   $("#wiki-editor").hidden = !isAdmin || !can("wikiEdit");               // 编辑器仅工程/管理员
   $("#wiki-hint").textContent = isAdmin
     ? (can("wikiPublish")
-      ? "编辑模式：可见草稿与已发布页面，可创建、发布、回滚。"
-      : "编辑模式：可创建草稿和更新内容；发布与回滚需管理员。")
-    : "阅读模式：只读已发布且当前角色可见的页面；草稿与审计不对该角色开放。";
+      ? "编辑模式：可维护规则草稿、发布版本或回滚；每次发布保留角色、时间和版本。"
+      : "编辑模式：可编写草稿和更新内容；发布与回滚需管理员，规则冲突须附两个版本交裁定。")
+    : "阅读模式：只显示已发布且对本岗位可见的作业规则；草稿、受限安全条款与审计记录不开放。";
   try {
     const data = await api("/wiki/pages?mode=" + state.wikiMode);       // 拉列表
     $("#wiki-list").innerHTML = data.pages.length ? data.pages.map((p) =>   // 渲染
@@ -359,8 +442,9 @@ async function saveDraft() {
 async function loadMemory() {
   try {
     const stats = await api("/memory/stats");                            // 统计
-    $("#mem-stats").textContent = "总数 " + stats.total + " · 分层 " + JSON.stringify(stats.layers) +
-      " · 冲突 " + stats.conflicts;
+    const layers = Object.entries(stats.layers || {}).map(([k, v]) => (MEMORY_LAYER_NAMES[k] || k) + " " + v).join(" · ");
+    $("#mem-stats").textContent = "共 " + stats.total + " 条交接记忆（" + (layers || "暂无分层") +
+      "）· 待核对冲突 " + stats.conflicts + " 条；超过保留期的记录自动不再检索。";
   } catch (err) { setStatus(err.code + "：" + err.message, "err"); }    // 错误
 }
 
@@ -382,15 +466,17 @@ async function searchMemory() {
   try {
     const data = await api("/memory/search", { method: "POST", body: { query: $("#mem-query").value || "取消" } }); // 检索
     $("#mem-hits").innerHTML = data.items.map((m) =>                      // 渲染命中
-      `<li>${m.layer} · ${m.text} <span class="tag">${m.fact_refs.join(",") || "无编号"}</span></li>`).join("");
+      `<li><b>${MEMORY_LAYER_NAMES[m.layer] || m.layer}</b> · ${m.text} <span class="tag">${(m.fact_refs || []).join(",") || "无事实编号"}</span>${m.verified ? " · 已核验" : " · 未核验"}</li>`).join("");
   } catch (err) { setStatus(err.code + "：" + err.message, "err"); }    // 错误
 }
 
 async function loadAudit() {
   try {
     const data = await api("/wiki/audit");                               // 审计
+    const actionNames = { create: "创建草稿", update: "更新内容", publish: "发布", rollback: "回滚" };
+    const roleNames = { admin: "管理员", engineer: "工程师", safety: "班组长", operator: "复核员", viewer: "参观者" };
     $("#audit-body").innerHTML = data.entries.slice().reverse().map((e) => // 倒序渲染
-      `<tr><td>${e.created_at.slice(5, 19)}</td><td>${e.action}</td><td>${e.slug}</td><td>${e.role}</td><td>v${e.version}</td></tr>`
+      `<tr><td>${e.created_at.slice(5, 19).replace("T", " ")}</td><td>${actionNames[e.action] || e.action}</td><td>${e.slug}</td><td>${roleNames[e.role] || e.role}</td><td>v${e.version}</td></tr>`
     ).join("");
   } catch (err) {                                                         // 非管理员会 403
     $("#audit-body").innerHTML = `<tr><td colspan="5" class="hint">${err.code}：${err.message}</td></tr>`;
@@ -407,12 +493,42 @@ async function loadExec() {
   try {
     const m = await api("/exec/metrics");                               // 指标
     $("#x-scans").textContent = m.scans;                                // 判定次数
-    $("#x-rules").textContent = "规则版本 " + m.rule_version + " · " + JSON.stringify(m.by_rule); // 分规则
+    const ruleText = Object.entries(m.by_rule || {}).map(([id, count]) =>
+      (RULE_LABEL[id] || id) + " " + count + " 次").join(" · ");          // 分规则中文化
+    $("#x-rules").textContent = "规则版本 " + m.rule_version + (ruleText ? " · " + ruleText : " · 暂无命中"); // 分规则
     $("#x-levels").textContent = m.hints + " / " + m.holds;             // 提示/挂起
     $("#x-unresolved").textContent = m.unresolved_holds;                // 未闭环
     $("#x-overdue").textContent = "超时 " + m.overdue_holds + " · 去重 " + m.dedupe_hits; // 超时与去重
     $("#x-closure").textContent = (m.closure_rate * 100).toFixed(0) + "%"; // 闭环率
+    loadExecEvents();                                                    // 同步最近票据
   } catch (err) { $("#x-error").textContent = err.code + "：" + err.message; } // 无权限时提示
+}
+
+const LEVEL_LABEL = { pass: "放行", hint: "提示核对", hold: "挂起待处理" };
+const RULE_LABEL = { R1: "相邻货位规格不同", R2: "订单已取消", R3: "说明未随单", R4: "关键系统不可用" };
+
+// 最近判定：把事件流翻译成交接表，便于班组长定位具体票而不是只看统计
+async function loadExecEvents() {
+  if (!can("execMetrics")) return;                                       // 无权限不请求
+  try {
+    const data = await api("/exec/events?limit=30");                     // 最近原始事件（scan/disposition）
+    const scans = data.items.filter((e) => e.type === "scan").slice(-12).reverse();   // 最近判定在前
+    const dispositions = data.items.filter((e) => e.type === "disposition");        // 处置索引
+    const byDecision = {};                                                // decision_id -> 处置
+    dispositions.forEach((e) => { byDecision[e.disposition.decision_id] = e.disposition; });
+    $("#x-events").innerHTML = scans.length ? scans.map((e) => {
+      const d = e.decision;                                               // 判定
+      const disp = byDecision[d.decision_id];                             // 对应处置
+      const rules = (d.reasons || []).map((r) => RULE_LABEL[r.rule_id] || r.rule_id).join("、") || "未命中规则";
+      return `<tr><td>${String(e.at).slice(5, 19).replace("T", " ")}</td>
+        <td><b>${e.biz_id || d.biz_id}</b><br><span class="hint">${e.ctx?.sku || ""}</span></td>
+        <td><span class="level-badge ${d.level}">${LEVEL_LABEL[d.level] || d.level}</span></td>
+        <td>${rules}</td><td>${d.data_asof || e.ctx?.data_asof || "未提供"}</td>
+        <td>${disp ? (disp.operator || "未填") + " · " + (disp.action === "override" ? "覆盖闭环" : disp.action === "return" ? "退回拣选" : "采纳") : (d.requires_human ? "待接手" : "无需处置")}</td></tr>`;
+    }).join("") : '<tr><td colspan="6" class="hint">暂无扫码记录；复核员或工程师执行判定后会显示在这里。</td></tr>';
+  } catch (err) {
+    $("#x-events").innerHTML = `<tr><td colspan="6" class="hint">${err.code}：${err.message}</td></tr>`;
+  }
 }
 
 // 场景预设：一线只选情况，不面对字段；技术细节留在「高级字段」里
@@ -499,6 +615,7 @@ document.querySelectorAll("#wiki-mode .seg-item").forEach((btn) => {     // 模�
 $("#btn-create").onclick = createTask;                                    // 新建任务
 $("#btn-run").onclick = runTask;                                          // 执行
 $("#btn-refresh").onclick = refreshTask;                                  // 刷新
+$("#btn-baseline-detail").onclick = () => switchView("tasks");            // 首页基线跳到完整口径表
 $("#task-picker").onchange = async (e) => {                               // 选择历史任务
   state.taskId = e.target.value;                                         // 记录编号
   if (state.taskId) {                                                    // 非空才请求
@@ -523,6 +640,7 @@ document.querySelectorAll("#x-scenes .btn").forEach((btn) => {            // 场
   btn.onclick = () => applyScene(btn.dataset.scene);                      // 一键填充
 });
 $("#btn-x-metrics").onclick = loadExec;                                   // 刷新指标
+$("#btn-x-events").onclick = loadExecEvents;                              // 刷新交接记录
 $("#btn-x-accept").onclick = () => dispose("accept");                     // 采纳
 $("#btn-x-override").onclick = () => dispose("override");                 // 覆盖闭环
 
@@ -545,7 +663,8 @@ function bootAuth() {
   if (raw) {                                                           // 有缓存的用户信息
     try {
       const user = JSON.parse(raw);                                    // 解析
-      chip.textContent = user.display_name + " · " + user.role;        // 展示
+      const roleNames = { operator: "复核员", safety: "班组长 / 安全岗", engineer: "工程师", admin: "管理员", viewer: "参观者" };   // 岗位中文化
+      chip.textContent = user.display_name + " · " + (roleNames[user.role] || user.role);   // 展示
       chip.hidden = false;                                             // 显示
       if (user.role) { state.role = user.role; $("#role").value = user.role; }   // 同步角色
     } catch (err) {

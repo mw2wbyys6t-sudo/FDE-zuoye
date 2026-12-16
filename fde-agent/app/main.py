@@ -31,7 +31,7 @@ TRACE = TraceWriter(get(CONFIG, "app.trace_dir", "./var/trace"),
                     max_raw_chars=int(get(CONFIG, "trace.max_raw_chars", 2000)))   # 按配置决定是否记录原文
 ROLE_DEP = make_role_dependency(CONFIG, SESSIONS)               # 构造角色依赖（令牌优先，兼容 X-Role）
 
-app = FastAPI(title="FDE Agent Harness", version="0.1.0")      # 创建应用
+app = FastAPI(title="仓鉴 CangJian · 拣选与装车核验", version="0.1.0")   # 创建应用（接口路径保持 /v1 不变）
 register_handlers(app)                                         # 注册统一异常处理
 app.include_router(auth_router)                                # 挂载登录路由
 app.include_router(kb_router)                                  # 挂载知识库路由

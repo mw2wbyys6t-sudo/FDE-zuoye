@@ -53,8 +53,9 @@ async function loadAccounts() {
       const btn = document.createElement("button");             // 账号卡片
       btn.type = "button";                                      // 不触发表单提交
       btn.className = "acc";                                    // 样式
+      const roleNames = { operator: "复核员", safety: "班组长 / 安全岗", engineer: "算法与数据工程", admin: "系统管理员", viewer: "只读参观" };   // 岗位中文化
       btn.innerHTML = "<b>" + item.display_name + "</b><span>" +
-        item.username + " · " + item.role + "</span>";          // 名称 + 账号角色
+        item.username + " · " + (roleNames[item.role] || item.role) + "</span>";   // 名称 + 账号岗位
       btn.onclick = () => {                                     // 点击填表
         $("#username").value = item.username;                   // 账号
         $("#password").value = DEMO_PASSWORD(item.username);    // 演示口令

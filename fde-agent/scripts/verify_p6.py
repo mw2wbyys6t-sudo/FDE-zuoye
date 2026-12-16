@@ -51,7 +51,7 @@ def main() -> int:                                             # 入口
     check("高级字段默认折叠", "<details" in html and "高级字段" in html, "details")   # 渐进披露
 
     resp = client.get("/ui/")                                   # 首页
-    check("GET /ui/ 200", resp.status_code == 200 and "FDE Agent Console" in resp.text, str(resp.status_code))   # 首页
+    check("GET /ui/ 200", resp.status_code == 200 and "仓鉴 CangJian" in resp.text, str(resp.status_code))   # 首页
     redirect = client.get("/", follow_redirects=False)          # 根路径
     check("GET / 跳转 /ui/", redirect.status_code in (307, 302) and redirect.headers["location"] == "/ui/", "redirect")   # 跳转
 

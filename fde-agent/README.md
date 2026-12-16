@@ -1,6 +1,6 @@
-# FDE Agent Harness
+# 仓鉴 CangJian · 北仑仓拣选与装车核验
 
-远川物流 FDE 智能体系统的最小可运行骨架：契约、执行器、闸门、追踪、评估入口，附一个零构建 MVP 控制台。
+远川物流 FDE 智能体系统的可运行演示：围绕相似包装防错拿、取消单防误装、异常交接闭环与方案签核，提供零构建控制台、三维波次仿真、证据追溯和回放。代码模块仍沿用 `fde-agent` 名称，接口前缀保持 `/v1`。
 
 ## 启动
 
@@ -37,10 +37,13 @@ set LLM_PRIMARY_MODEL=qwen2.5:3b-instruct-q4_K_M
 
 右上角显示当前登录账号，角色下拉在登录后隐藏；退出可换账号。任务页提供最近任务下拉与「只看待签核」，因此退出换 leader/admin 后能直接找到工程师创建的任务。前端按 `data-roles` 统一裁剪入口，后端各路由仍独立校验，手动调用接口不能越权。生产环境身份须由网关注入。
 
+首页的「北仑仓现状与试点目标」来自访谈台账：错发率 1.8%→0.5%、复核 35→20 分钟、日均 7000 行、重复复核 14 人时/日、取消延迟 12 分钟，均明确标注为访谈基线而非实时 WMS 成绩；演示事件票数也不代表今日生产。方案页展示口径冲突、分子/分母/周期、指标缺口、四条现场规则、停止条件、接入边界与证据核验，事实编号可点击查看裁剪后的业务原文（不返回受访者和来源文件名）。现场页提供最近扫码与交接记录。执行 `python -m scripts.seed_demo_wiki` 可补齐 4 篇对应作业规则，已有页面不会被覆盖。
+
 ## 自测
 
 ```bash
-pytest -q                            # 106 项单元/接口测试（含三维仿真、登录、五角色工作台）
+pytest -q                            # 107 项单元/接口测试（含三维仿真、登录、五角色工作台与事实可见性）
+python -m scripts.seed_demo_wiki     # 可选：补齐 4 篇已发布演示作业规则（已有 slug 跳过）
 python scripts/verify_p0.py          # 10 项 Harness 端到端验证
 python scripts/verify_p1.py          # 12 项知识库验证（解析/四维/持久化/检索/权限）
 python scripts/verify_p2.py          # 18 项记忆与 Wiki 验证（分层/冲突/双模式/回滚/审计）
@@ -72,6 +75,8 @@ python scripts/check_line_comments.py   # 行注释覆盖率 ≥ 0.95
 | POST | `/v1/harness/selftest` | 三个用例：正常、重试、证据拦截（需 `X-Role` 头） |
 | GET | `/v1/kb/stats` | 知识库片段数与维度分布 |
 | POST | `/v1/kb/ingest` | 台账入库，仅 engineer / admin |
+| GET | `/v1/kb/facts?ids=f00,f10` | 批量读取当前角色可见的访谈事实，供基线追溯 |
+| GET | `/v1/kb/facts/{id}` | 读取单条事实原文；不可见时返回 404，避免探测受限内容 |
 | POST | `/v1/kb/search` | 按角色与维度检索，返回带 `fact_id` 的片段 |
 | POST | `/v1/memory/write` | 写记忆，仅 engineer / admin；语义层强制核验+事实编号 |
 | POST | `/v1/memory/search` | 按角色与层检索记忆（自动跳过过期项） |

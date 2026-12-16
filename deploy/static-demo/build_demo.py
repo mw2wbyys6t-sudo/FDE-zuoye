@@ -9,6 +9,7 @@ from pathlib import Path                                     # 路径
 ROOT = Path(__file__).resolve().parents[2]                    # 仓库根
 WEB = ROOT / "fde-agent" / "app" / "web"                      # 源前端
 MOCK = Path(__file__).resolve().parent / "mock.js"             # 演示拦截脚本
+CONTENT = Path(__file__).resolve().parent / "demo-content.js"   # 脱敏业务内容包
 ASSETS = ("index.html", "styles.css", "app.js",
           "login.html", "login.css", "login.js")               # 必需资源（含登录页）
 BANNER = ('<div class="demo-banner">演示模式 · 数据为合成样例，不连接后端，'
@@ -35,15 +36,18 @@ def build(out_dir: Path) -> int:                              # 构建
             raise FileNotFoundError(str(src))                  # 直接失败
         shutil.copy2(src, public / name)                       # 复制
     shutil.copy2(MOCK, public / "mock.js")                      # 复制拦截脚本
+    if CONTENT.exists():                                       # 业务内容包（事实摘要/规则/基线）
+        shutil.copy2(CONTENT, public / "demo-content.js")       # 复制
+    else:                                                      # 缺内容时给出明确失败，避免空规则库上线
+        raise FileNotFoundError(str(CONTENT))
 
     index = public / "index.html"                              # 首页
     html = index.read_text(encoding="utf-8")                    # 读取
     html = html.replace('<script src="app.js"></script>',
-                        '<script src="mock.js"></script>\n<script src="app.js"></script>')   # 先 mock 后业务
+                        '<script src="demo-content.js"></script>\n<script src="mock.js"></script>\n<script src="app.js"></script>')   # 内容包→mock→业务
     if BANNER not in html:                                     # 避免重复插入
         html = html.replace('<div class="app">', BANNER + "\n<div class=\"app\">")   # 插入横幅
-    html = html.replace("<title>FDE Agent Console</title>",
-                        "<title>FDE Agent Console · 演示</title>")   # 标题标注演示
+    html = html.replace("· 北仑仓拣选与装车核验</title>", "· 离线演示</title>")   # 标题标注离线演示
     # 三维场景依赖后端接口，静态包里没有该页面，去掉入口避免点击 404
     html = "\n".join(line for line in html.splitlines()
                      if 'href="./scene.html"' not in line)          # 移除三维入口
@@ -58,7 +62,7 @@ def build(out_dir: Path) -> int:                              # 构建
     lhtml = login.read_text(encoding="utf-8")                   # 读取
     # 离线包也要能演示登录：mock 先于登录脚本加载，提供 /v1/auth/* 的合成响应
     lhtml = lhtml.replace('<script src="login.js"></script>',
-                          '<script src="mock.js"></script>\n<script src="login.js"></script>')   # 注入拦截
+                          '<script src="demo-content.js"></script>\n<script src="mock.js"></script>\n<script src="login.js"></script>')   # 登录页只需账号，仍保持同一加载顺序
     lhtml = lhtml.replace("演示环境 · 数据均为合成样例，不代表真实业务结果",
                           "离线演示包 · 任意账号口令均可进入（不校验），不代表真实业务结果")   # 文案适配
     login.write_text(lhtml, encoding="utf-8")                    # 写回

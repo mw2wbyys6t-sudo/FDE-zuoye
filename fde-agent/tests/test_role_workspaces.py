@@ -132,6 +132,24 @@ def test_wiki_editor_and_publish_split():                       # Wiki 权限
     assert client.get("/v1/wiki/audit", headers=_headers("admin")).status_code == 200
 
 
+def test_fact_basis_visibility():                                # 事实依据可见性
+    """验证批量与单条事实接口只返回当前角色可见内容。
+
+    入参：无。
+    出参：无。
+    失败行为：受限事实泄露或公共事实不可见即失败。
+    """
+    public = client.get("/v1/kb/facts?ids=f00,f10,f15", headers=_headers("viewer"))
+    assert public.status_code == 200
+    ids = {item["fact_id"] for item in public.json()["data"]["items"]}
+    assert "f00" in ids and "f10" in ids and "f15" not in ids       # f15 仅安全/工程/管理员
+    hidden = client.get("/v1/kb/facts/f15", headers=_headers("viewer"))
+    assert hidden.status_code == 404
+    allowed = client.get("/v1/kb/facts/f15", headers=_headers("safety"))
+    assert allowed.status_code == 200 and "暂停" in allowed.json()["data"]["statement"]
+    assert "role" not in allowed.json()["data"] and "source" not in allowed.json()["data"]   # 不泄露受访者/文件名
+
+
 def test_memory_write_roles():                                   # 记忆写权限
     """验证只读岗位不能写记忆，工程与管理员可以写。
 

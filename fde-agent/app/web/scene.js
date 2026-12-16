@@ -389,7 +389,8 @@ async function scanCase(box) {
   await placeBox(box, level);                                  // 按等级分流落位
 
   updateVerdict(data);                                         // 右侧判定卡
-  pushLog(bizId, `${level.toUpperCase()} · ${data.explain.source} · ${data.elapsed_ms}ms`);
+  const levelCn = { pass: "放行", hint: "提示核对", hold: "挂起待接手" }[level] || level;   // 日志中文化
+  pushLog(bizId, `${levelCn} · ${data.explain.source === "llm" ? "模型转译" : "规则原话"} · ${data.elapsed_ms}ms`);
   updateStats(data);
   markCaseRow(bizId, level);
   return data;
@@ -646,7 +647,7 @@ function updateVerdict(data) {
   head.className = "lv";
   const badge = document.createElement("span");
   badge.className = "badge " + level;
-  badge.textContent = { pass: "放行", hint: "提示", hold: "挂起" }[level] || level;
+  badge.textContent = { pass: "可继续装车", hint: "核对后继续", hold: "挂起待接手" }[level] || level;
   const title = document.createElement("span");
   title.textContent = `${data.biz_id} · ${data.sku}`;
   head.append(badge, title);
@@ -654,7 +655,7 @@ function updateVerdict(data) {
   const meta = document.createElement("div");
   meta.className = "meta";
   const source = { llm: "模型解释", rules: "规则文案", fallback: "降级为规则" }[data.explain.source] || data.explain.source;
-  meta.textContent = `规则 ${data.decision.rule_version} · 总耗时 ${data.elapsed_ms}ms · 解释 ${data.explain.latency_ms}ms（${source}）`;
+  meta.textContent = `依据 ${data.decision.rule_version} · 本票 ${data.elapsed_ms}ms · ${source}${data.decision.data_asof ? " · 数据截止 " + data.decision.data_asof : ""}`;
 
   const explain = document.createElement("div");
   explain.className = "explain" + (data.explain.source === "fallback" ? " fallback"
@@ -741,7 +742,7 @@ async function refreshHealth() {
     const health = await api("/demo/llm/health");              // 后端探测本机推理服务
     const provider = health.provider;
     if (provider === "fake") {
-      setChip("#dot-llm", "#txt-llm", "warn", "规则模式（未接模型）");
+      setChip("#dot-llm", "#txt-llm", "warn", "规则判定（未接大模型）");
     } else if (health.reachable && health.model_present) {
       setChip("#dot-llm", "#txt-llm", "ok", `${health.model} · ${health.latency_ms}ms`);
     } else if (health.reachable) {
@@ -779,7 +780,7 @@ async function init() {
     state.cases = data.cases || [];
     state.model = data.model || {};
     $("#wh-name").textContent = data.warehouse || "仿真仓";
-    setChip("#dot-api", "#txt-api", "ok", "后端已连接");
+    setChip("#dot-api", "#txt-api", "ok", "业务数据已连接");
     state.boxes = state.cases.map((item, index) => makeBox(item, index));   // 建箱子
     renderCases();
     updateStats(null);

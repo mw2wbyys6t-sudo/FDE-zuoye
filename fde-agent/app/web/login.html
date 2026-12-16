@@ -3,26 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>登录 · FDE Agent Console</title>
+<title>登录 · 仓鉴 CangJian</title>
 <link rel="stylesheet" href="login.css">
 </head>
 <body>
 <main class="login">
   <section class="panel brand-panel">
-    <div class="brand"><span class="dot"></span><span>FDE Console</span></div>
-    <h1>仓内拣选与装车核验</h1>
-    <p class="sub">远川物流 · 宁波北仑仓 | 错发防控智能体现场控制台</p>
+    <div class="brand"><span class="dot"></span><span>仓鉴 <i>CangJian</i></span></div>
+    <h1>仓内有鉴，装车无误</h1>
+    <p class="sub">远川物流 · 北仑仓｜拣选复核、取消拦截与异常交接追溯</p>
     <ul class="points">
-      <li><b>判定不交给模型</b><span>规则给出 pass / hint / hold，模型只把理由说成人话。</span></li>
-      <li><b>挂起必须人工闭环</b><span>接手人、原因、确认时间三要素缺一不予关闭。</span></li>
-      <li><b>全程可回放</b><span>扫码、判定、处置逐条落事件流，可整波次重放。</span></li>
+      <li><b>相邻货位规格不同，扫码即提醒</b><span>核对包装与规格字段，提示不阻断现有输送线，也不覆盖 WMS 原记录。</span></li>
+      <li><b>取消单和系统中断，必须有人接手</b><span>显示取消状态与数据截止时间；接手人、原因、确认时间齐全才算闭环。</span></li>
+      <li><b>每一票都能还原处理过程</b><span>保留业务编号、规则版本、事实依据、人工改动与签核记录，支持整波次回放。</span></li>
     </ul>
     <p class="foot">演示环境 · 数据均为合成样例，不代表真实业务结果</p>
   </section>
 
   <section class="panel form-panel">
-    <h2>账号登录</h2>
-    <p class="tip" id="auth-tip">请使用下方演示账号登录，口令见账号卡片。</p>
+    <h2>岗位账号登录</h2>
+    <p class="tip" id="auth-tip">不同岗位看到不同的现场待办、方案与规则；点击账号卡片可自动填入演示账号和口令。</p>
     <form id="login-form" autocomplete="off">
       <label class="field"><span>账号</span>
         <input id="username" name="username" placeholder="inspector" required>

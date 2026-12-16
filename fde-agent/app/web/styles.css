@@ -109,6 +109,32 @@ body{margin:0;background:var(--bg);color:var(--text);
 .tag{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--brand-soft);
   color:var(--brand-text);font-size:11px}              /* 标签 */
 
+/* 业务化概览：当前待办优先，访谈基线与运维状态分层 */
+.focus-card{border-top:3px solid var(--brand)}          /* 本岗关注卡片 */
+.focus-card.danger{border-top-color:var(--danger)}      /* 异常待办 */
+.focus-card .metric{font-size:28px}                     /* 待办数字更醒目 */
+.baseline-card{background:linear-gradient(180deg,#fff, #fbfcfb)} /* 基线区轻微层次 */
+.baseline-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:14px} /* 五项访谈基线 */
+.baseline-item{padding:12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)} /* 单项 */
+.baseline-item span{display:block;font-size:12px;color:var(--muted)} /* 指标名 */
+.baseline-item b{display:block;font-size:22px;margin:4px 0 2px;white-space:nowrap} /* 现状值 */
+.baseline-item b i{font-style:normal;font-size:13px;color:var(--brand-text);font-weight:600} /* 目标值 */
+.baseline-item small{color:var(--muted);font-size:11px;line-height:1.4;display:block} /* 来源 */
+.baseline-foot{margin-top:12px;align-items:flex-start}  /* 依据与按钮 */
+.overview-two-cols{grid-template-columns:1.15fr .85fr}  /* 待办与风险 */
+.action-list li{margin:8px 0}                           /* 待办行距 */
+.system-details{padding:12px 18px}                      /* 运维折叠区 */
+.system-details summary{cursor:pointer;color:var(--muted);font-size:13px} /* 摘要 */
+.system-grid{margin-top:14px}                           /* 系统指标 */
+.table-wrap{overflow-x:auto}                            /* 宽表横向滚动 */
+.metric-small{font-size:18px;font-weight:600;white-space:nowrap} /* 基线现状 */
+.ref-link{appearance:none;border:0;background:transparent;color:var(--brand-text);
+  text-decoration:underline;cursor:pointer;padding:0 2px;font:inherit;font-size:11px} /* 事实编号可追溯 */
+.level-badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;white-space:nowrap} /* 判定标签 */
+.level-badge.pass{background:var(--brand-soft);color:var(--brand-text)} /* 放行 */
+.level-badge.hint{background:#fff5d9;color:#765500}      /* 提示 */
+.level-badge.hold{background:#ffe9e7;color:#8b1d14}      /* 挂起 */
+
 /* 场景按钮与高级字段折叠：一线只看到业务场景，技术字段默认收起 */
 #x-scenes{justify-content:flex-start}                    /* 场景按钮左对齐 */
 .adv{margin-top:12px;border-top:1px dashed var(--border);padding-top:8px} /* 折叠区 */
@@ -123,5 +149,10 @@ body{margin:0;background:var(--bg);color:var(--text);
   .nav{flex-direction:row;flex-wrap:wrap;align-items:center} /* 横向导航 */
   .nav-foot{margin-left:auto}                          /* 链接靠右 */
   .grid.cards{grid-template-columns:repeat(2,1fr)}     /* 两列指标 */
-  .cols,.form,.split{grid-template-columns:1fr}        /* 单列堆叠 */
+  .baseline-grid{grid-template-columns:repeat(2,1fr)}  /* 基线两列 */
+  .cols,.form,.split,.overview-two-cols{grid-template-columns:1fr} /* 单列堆叠 */
+}
+@media (max-width:560px){
+  .grid.cards,.baseline-grid{grid-template-columns:1fr} /* 手机单列 */
+  .controls{flex-wrap:wrap;justify-content:flex-end}   /* 顶栏换行 */
 }

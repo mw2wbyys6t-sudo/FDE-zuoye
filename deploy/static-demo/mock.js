@@ -9,13 +9,14 @@
     { username: "admin", display_name: "管理员·吴清和", role: "admin" },
     { username: "viewer", display_name: "参观者·访客", role: "viewer" },
   ];
-  // 演示库：全部为合成样例，仅用于界面演示
+  const content = window.DEMO_CONTENT || { facts: [], rules: [], taskPayload: {} };   // 精简业务内容包
+  // 演示库：全部为合成样例，仅用于界面演示；规则来自脱敏后的访谈事实
   const db = {
     tasks: {},                                                       // 任务
-    wiki: [{ slug: "cancel-order-rule", title: "取消单拦截说明", summary: "取消状态必须在装车前可见",
-             body: "装车前核对取消状态；提示不覆盖原记录；挂起须记录原因、接手人与确认时间。",
-             dimension: "rule", fact_refs: ["f11", "f31"], status: "published", version: 2 }],   // 页面
-    audit: [{ created_at: "2026-11-19T06:08:31Z", action: "publish", slug: "cancel-order-rule", role: "admin", version: 2 }],   // 审计
+    wiki: content.rules.map((r, i) => ({ ...r, status: "published", version: 1, owner: "admin",
+             created_at: "2026-12-16T09:0" + i + ":00Z" })),          // 4 篇已发布作业规则
+    audit: content.rules.map((r, i) => ({ created_at: "2026-12-16T09:0" + i + ":00Z",
+             action: "publish", slug: r.slug, role: "admin", version: 1 })),   // 发布审计
     mem: [{ layer: "semantic", text: "取消事件同步延迟 12 分钟，提示需回显数据截止时间", fact_refs: ["f31"], conflict: false }],   // 记忆
     scans: [],                                                        // 判定
     dispositions: [],                                                 // 处置
@@ -63,7 +64,7 @@
   db.tasks["task-demo-gate"] = {
     task_id: "task-demo-gate", state: "awaiting_gate", role: "engineer",
     done_steps: ["conflicts", "baseline", "design", "verify"], updated_at: "2026-12-16T09:20:00Z",
-    payload: { design: designPayload(), verify: { passed: true, items: [] } },
+    payload: Object.assign({ design: designPayload(), verify: { passed: true, items: [] } }, content.taskPayload),
     gate: { gate_id: "gate-demo", reason: "方案审核通过，进入单仓区并行试点需签核",
             required_roles: ["safety", "admin"], status: "pending", decided_by: "", decided_at: "", note: "" },
     history: [{ step: "verify", at: "2026-12-16T09:20:00Z" }],
@@ -102,6 +103,30 @@
       return ok({ username: acc.username, role: acc.role, display_name: acc.display_name, expires_at: now() });
     }
     if (path === "/auth/logout" && method === "POST") return ok({ closed: true });   // 退出
+    if (path === "/kb/facts" && method === "GET") {                    // 批量访谈依据（按角色过滤）
+      const wanted = new Set((u.searchParams.get("ids") || "").split(",").filter(Boolean));
+      const items = content.facts.filter((f) => (!wanted.size || wanted.has(f.fact_id)) &&
+        (f.roles_visible || []).includes(r));
+      return ok({ items, count: items.length });
+    }
+    const factMatch = path.match(/^\/kb\/facts\/([^/]+)$/);
+    if (factMatch && method === "GET") {                              // 单条事实原文
+      const fact = content.facts.find((f) => f.fact_id === factMatch[1] &&
+        (f.roles_visible || []).includes(r));
+      if (!fact) return err(404, "E_SCHEMA", "事实不存在或对当前角色不可见");
+      return ok(fact);
+    }
+    if (path === "/exec/events" && method === "GET") {                 // 最近判定与处置事件
+      const limit = Number(u.searchParams.get("limit") || 30);
+      const events = [];
+      db.scans.slice(-limit).forEach((d) => {
+        events.push({ type: "scan", at: d.created_at || new Date().toISOString(),
+                      biz_id: d.biz_id, ctx: d.ctx || { sku: "演示 SKU", data_asof: d.data_asof || "" }, decision: d });
+        const disp = db.dispositions.find((x) => x.decision_id === d.decision_id);
+        if (disp) events.push({ type: "disposition", disposition: disp });
+      });
+      return ok({ items: events.slice(-limit) });
+    }
     if (path === "/health") return ok({ status: "up", env: "demo", model_provider: "mock", trace_dir: "不适用" });
     if (path === "/kb/stats") return ok({ facts: 36, dimensions: { fact: 10, rule: 11, indicator: 5, case: 10 } });
     if (path === "/memory/stats") return ok({ total: db.mem.length, layers: { semantic: db.mem.length }, conflicts: 1 });
@@ -114,7 +139,8 @@
     if (path === "/wiki/pages" && method === "GET") {                      // 页面列表
       const isAdmin = u.searchParams.get("mode") === "admin";             // 模式
       if (isAdmin && !["engineer", "admin"].includes(r)) return err(403, "E_PERM", "仅工程师或管理员可进入编辑模式");
-      const pages = isAdmin ? db.wiki : db.wiki.filter((p) => p.status === "published");
+      const pages = isAdmin ? db.wiki : db.wiki.filter((p) => p.status === "published" &&
+        (!p.visibility || p.visibility.includes(r)));
       return ok({ count: pages.length, pages });
     }
     if (path === "/wiki/audit") {                                          // 审计
@@ -190,10 +216,15 @@
       if (r === "viewer") return err(403, "E_PERM", "当前角色不能读取现场指标");
       return ok(metrics());
     }
-    if (path === "/exec/events") return ok({ items: db.scans.slice(-Number(u.searchParams.get("limit") || 20)) });
+    // /exec/events 已在前面按 scan + disposition 事件结构返回，供最近交接表使用
     if (path === "/exec/scan" && method === "POST") {                       // 判定
       if (!["operator", "engineer", "admin"].includes(r)) return err(403, "E_PERM", "该角色不允许扫码判定");
-      const decision = evaluate(body.ctx || {});
+      const ctx = body.ctx || {};
+      const decision = evaluate(ctx);
+      decision.biz_id = ctx.biz_id || decision.biz_id;
+      decision.data_asof = ctx.data_asof || "";
+      decision.created_at = now();
+      decision.ctx = ctx;
       db.scans.push(decision);
       return ok(decision);
     }
@@ -204,7 +235,8 @@
       if (target.requires_human && (!body.operator || !body.reason || !body.confirmed_at)) {
         return err(403, "E_HUMAN_REQUIRED", "挂起单必须提供 operator、reason、confirmed_at");
       }
-      db.dispositions.push({ decision_id: body.decision_id, action: body.action });
+      db.dispositions.push({ decision_id: body.decision_id, action: body.action,
+                             operator: body.operator || "", reason: body.reason || "", confirmed_at: body.confirmed_at || now() });
       return ok({ disposition_id: id("dsp"), decision_id: body.decision_id, action: body.action, closed: true });
     }
     return err(404, "E_NOT_FOUND", "演示模式未实现的接口：" + path);           // 兜底
