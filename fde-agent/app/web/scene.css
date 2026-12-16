@@ -179,6 +179,15 @@ html, body {
 /* 收起两侧面板：只留三维画面 */
 body.hide-panels .panel, body.hide-panels .legend { display: none; }
 
+/* 控制台内嵌孪生：只保留画布、机位与票据状态，不重复显示独立页的大面板 */
+body.embed-mode .topbar { padding: 0 12px; height: 42px; }
+body.embed-mode .topbar h1, body.embed-mode .topbar .wh,
+body.embed-mode .topbar #btn-panels, body.embed-mode .topbar a,
+body.embed-mode .panel, body.embed-mode .legend,
+body.embed-mode .views { display: none; }
+body.embed-mode .topbar .chip { font-size: 10px; padding: 3px 7px; }
+body.embed-mode #scene { height: 100%; }
+
 @media (max-width: 1180px) {
   .panel { width: 236px; }
   .panel.right { width: 268px; }

@@ -304,6 +304,299 @@ function renderCollaboration(ctx) {
   });
 }
 
+/* ------------------------------------------------------------------ 复核员全屏终端 */
+
+const TERM_FIELDS = ["x-biz", "x-sku", "x-base", "x-spec", "x-neighbors", "x-asof",
+  "x-cancelled", "x-available", "x-note", "x-attached"];   // 与原现场表单共享字段，避免两套判定口径
+
+function syncTerminalTicket() {
+  const value = (id) => document.getElementById(id)?.value || "";   // 读取原表单
+  $("#term-biz").textContent = value("x-biz") || "未填写";
+  $("#term-sku").textContent = (value("x-sku") || "—") + " · " + (value("x-spec") || "—");
+  $("#term-asof").textContent = value("x-asof") || "未提供";
+  TERM_FIELDS.forEach((id) => {                                    // 高级字段双向同步到原表单
+    const mirror = document.querySelector(`[data-term-field="${id}"]`);
+    if (mirror && mirror.value !== value(id)) mirror.value = value(id);
+  });
+}
+
+function buildTerminalAdvanced() {
+  const host = $("#term-fields");
+  host.innerHTML = TERM_FIELDS.map((id) => {
+    const original = document.getElementById(id);
+    const label = original.closest("label")?.querySelector("span")?.textContent || id;
+    const clone = original.tagName === "SELECT"
+      ? `<select data-term-field="${id}" class="input">${original.innerHTML}</select>`
+      : `<input data-term-field="${id}" class="input" value="${original.value}">`;
+    return `<label class="field"><span>${label}</span>${clone}</label>`;
+  }).join("");
+  host.querySelectorAll("[data-term-field]").forEach((input) => {
+    input.oninput = () => {                                         // 同步回原表单，doScan 可直接复用
+      const original = document.getElementById(input.dataset.termField);
+      original.value = input.value;
+      syncTerminalTicket();
+    };
+    input.onchange = input.oninput;
+  });
+  syncTerminalTicket();
+}
+
+function resetTerminalVerdict(message = "选择左侧现场情况，然后执行核对") {
+  $("#term-verdict").className = "terminal-verdict";
+  $("#term-verdict").innerHTML = `<span class="terminal-badge idle">待扫码</span>
+    <div><h3>${message}</h3><p>提示不阻断产线；挂起票须由实际接手人确认并填写原因与时间。</p></div>`;
+  $("#term-reasons").innerHTML = "";
+  $("#term-dispose").hidden = true;
+  $("#term-message").textContent = "";
+}
+
+async function termScan() {
+  const ctx = collectScanContext();                                 // 与现场页共用同一组装逻辑
+  if (!can("scan")) { $("#term-message").textContent = "当前岗位无扫码权限"; return; }
+  $("#btn-term-scan").disabled = true;
+  try {
+    const decision = await api("/exec/scan", { method: "POST", body: { ctx } });
+    state.decisionId = decision.decision_id;
+    const labels = { pass: "可继续装车", hint: "核对后继续", hold: "挂起待接手" };
+    $("#term-verdict").className = "terminal-verdict " + decision.level;
+    $("#term-verdict").innerHTML = `<span class="terminal-badge ${decision.level}">${labels[decision.level]}</span>
+      <div><h3>${ctx.biz_id} · ${decision.level === "hold" ? "必须转人工确认" : "按提示完成本票核对"}</h3>
+      <p>规则 ${decision.rule_version} · 数据截止 ${decision.data_asof || ctx.data_asof || "未提供"}${decision.dedupe ? " · 重复扫码已合并" : ""}</p></div>`;
+    $("#term-reasons").innerHTML = (decision.reasons || []).map((r) =>
+      `<li><b>${RULE_LABEL[r.rule_id] || r.rule_id}</b><span>${r.message}</span><small>${(r.fact_refs || []).join(" / ")}</small></li>`).join("")
+      || "<li><b>未命中风险规则</b><span>按现有流程继续装车复核。</span></li>";
+    $("#term-dispose").hidden = decision.level === "pass" || !can("dispose");
+    $("#term-reason").value = decision.level === "hold"
+      ? ((decision.reasons || [])[0]?.message || "异常待人工确认") : "";
+    $("#term-confirmed").value = new Date().toISOString().slice(0, 19);
+    $("#term-message").textContent = decision.requires_human ? "请由实际接手人确认后完成闭环。" : "本票无需人工挂起。";
+    loadExec();                                                     // 刷新原页面指标与事件
+    loadTerminalHistory();
+  } catch (err) {
+    $("#term-message").textContent = err.code + "：" + err.message;
+  } finally {
+    $("#btn-term-scan").disabled = false;
+  }
+}
+
+async function termDispose(action) {
+  if (!state.decisionId) return;
+  const body = { decision_id: state.decisionId, action,
+    operator: $("#term-operator").value.trim(), reason: $("#term-reason").value.trim(),
+    confirmed_at: $("#term-confirmed").value.trim() };
+  try {
+    await api("/exec/dispositions", { method: "POST", body });
+    $("#term-message").textContent = "已记录交接与处置：" + action;
+    $("#term-dispose").hidden = true;
+    loadExec();
+    loadTerminalHistory();
+  } catch (err) { $("#term-message").textContent = err.code + "：" + err.message; }
+}
+
+async function loadTerminalHistory() {
+  if (!can("execMetrics")) return;
+  try {
+    const data = await api("/exec/events?limit=20");
+    const events = data.items.filter((e) => e.type === "scan").slice(-6).reverse();
+    const disps = data.items.filter((e) => e.type === "disposition");
+    $("#term-history").innerHTML = events.length ? events.map((e) => {
+      const d = e.decision;
+      const disp = disps.find((x) => x.disposition.decision_id === d.decision_id)?.disposition;
+      return `<li><b>${e.biz_id}</b><span class="terminal-mini ${d.level}">${LEVEL_LABEL[d.level]}</span>
+        <small>${disp ? (disp.operator || "已处置") + " · " + String(disp.confirmed_at || "").slice(5, 16).replace("T", " ") : "等待接手"}</small></li>`;
+    }).join("") : '<li class="hint">暂无扫码记录</li>';
+  } catch (err) { /* 历史失败不阻断扫码主流程 */ }
+}
+
+function initOperatorConsole(ctx) {
+  if (!$("#term-fields").children.length) buildTerminalAdvanced();
+  applyScene("cancelled");                                          // 默认演示取消单场景，可一键切换
+  syncTerminalTicket();
+  if (ctx.exec) {
+    $("#term-open").textContent = ctx.exec.unresolved_holds;
+    $("#term-overdue").textContent = ctx.exec.overdue_holds;
+    $("#term-rate").textContent = Math.round(ctx.exec.closure_rate * 100) + "%";
+  }
+  document.querySelectorAll("[data-term-scene]").forEach((btn) => {
+    btn.onclick = () => {
+      applyScene(btn.dataset.termScene);
+      syncTerminalTicket();
+      document.querySelectorAll("[data-term-scene]").forEach((b) => b.classList.toggle("active", b === btn));
+      resetTerminalVerdict();
+    };
+  });
+  loadTerminalHistory();
+}
+
+/* ------------------------------------------------------------------ 班组长队列看板 */
+
+let boardGateOnly = false;
+
+function kanbanColumn(key, title, tasks) {
+  return `<section class="kanban-column" data-column="${key}">
+    <header><b>${title}</b><span>${tasks.length}</span></header>
+    <div class="kanban-cards">${tasks.map((t) => `<button class="kanban-card ${t.gate_status === "pending" ? "pending" : ""}" data-board-task="${t.task_id}">
+      <b>${TASK_STATE_LABELS[t.state] || t.state}</b>
+      <small>${t.task_id}</small>
+      <em>${String(t.updated_at).slice(5, 16).replace("T", " ")}</em>
+      <span>${t.gate_status === "pending" ? "待人工签核 →" : "查看证据 →"}</span>
+    </button>`).join("") || '<p class="hint">暂无任务</p>'}</div>
+  </section>`;
+}
+
+function renderKanban(tasks) {
+  const groups = {
+    working: tasks.filter((t) => ["created", "conflicts_ready", "baseline_ready", "design_ready", "failed"].includes(t.state)),
+    gate: tasks.filter((t) => t.state === "awaiting_gate"),
+    approved: tasks.filter((t) => t.state === "approved"),
+    rejected: tasks.filter((t) => t.state === "rejected"),
+  };
+  $("#task-kanban").innerHTML = kanbanColumn("working", "方案生产中", groups.working) +
+    kanbanColumn("gate", "待签核", groups.gate) +
+    kanbanColumn("approved", "已批准", groups.approved) +
+    kanbanColumn("rejected", "已驳回", groups.rejected);
+  document.querySelectorAll("[data-board-task]").forEach((card) => {
+    card.onclick = () => loadBoardTask(card.dataset.boardTask);
+  });
+}
+
+async function loadKanban() {
+  try {
+    const query = boardGateOnly ? "?state=awaiting_gate&limit=50" : "?limit=50";
+    const data = await api("/tasks" + query);
+    renderKanban(data.items);
+    $("#btn-board-gates").textContent = boardGateOnly ? "显示全部状态" : "只看待签核";
+    $("#btn-board-gates").classList.toggle("primary", boardGateOnly);
+  } catch (err) { setStatus(err.code + "：" + err.message, "err"); }
+}
+
+async function loadBoardTask(taskId) {
+  try {
+    const task = await api("/tasks/" + taskId);
+    state.taskId = taskId;
+    const design = task.payload?.design;
+    const baseline = task.payload?.baseline?.rows || [];
+    const conflicts = task.payload?.conflicts?.conflicts || [];
+    $("#board-detail-title").textContent = "方案 " + taskId + " · " + (TASK_STATE_LABELS[task.state] || task.state);
+    $("#board-detail-body").innerHTML = `
+      <div class="board-detail-grid">
+        <div><h4>试点范围</h4><p>${design?.pilot_scope || "尚未生成方案"}</p>
+          <h4>口径冲突（${conflicts.length}）</h4><ul class="list">${conflicts.map((c) => `<li>${c.metric}：${c.question} ${refsHtml(c.fact_refs)}</li>`).join("") || "<li>未发现冲突，仍需确认基线口径。</li>"}</ul></div>
+        <div><h4>指标缺口</h4><ul class="list">${baseline.map((r) => `<li><b>${r.indicator} ${r.current}</b>：${(r.gaps || []).join("；")} ${refsHtml(r.evidence)}</li>`).join("") || "<li>尚未生成基线。</li>"}</ul>
+          <h4>停止条件</h4><ul class="list">${(design?.stop_conditions || []).map((x) => `<li>${x}</li>`).join("") || "<li>尚未生成。</li>"}</ul></div>
+      </div>
+      ${task.gate?.status === "pending" && can("gate") ? `<div class="board-decide">
+        <input class="input board-note" placeholder="签核说明：范围、口径、停止条件已核对">
+        <button class="btn primary" id="btn-board-approve">批准试点</button>
+        <button class="btn danger" id="btn-board-reject">驳回修改</button></div>` :
+        `<p class="hint">${task.gate ? "闸门状态：" + task.gate.status + (task.gate.decided_by ? " · " + task.gate.decided_by : "") : "尚未进入签核。"}</p>`}`;
+    document.querySelectorAll("#board-detail-body .ref-link").forEach((btn) => { btn.onclick = () => showFact(btn.dataset.fact); });
+    ["approve", "reject"].forEach((decision) => {
+      const btn = $("#btn-board-" + decision);
+      if (btn) btn.onclick = () => decideBoardTask(taskId, decision);
+    });
+  } catch (err) { setStatus(err.code + "：" + err.message, "err"); }
+}
+
+async function decideBoardTask(taskId, decision) {
+  try {
+    await api("/tasks/" + taskId + "/gate/decide", { method: "POST",
+      body: { decision, note: document.querySelector("#board-detail-body .board-note")?.value || "" } });
+    setStatus("签核完成：" + decision, "ok");
+    await loadKanban();
+    await loadBoardTask(taskId);
+  } catch (err) { setStatus(err.code + "：" + err.message, "err"); }
+}
+
+/* ------------------------------------------------------------------ 工程师方案画布 */
+
+function canvasState(task) {
+  const done = new Set(task?.done_steps || []);
+  ["conflicts", "baseline", "design", "verify"].forEach((step) => {
+    const node = document.querySelector(`.canvas-node[data-step="${step}"]`);
+    node?.classList.toggle("done", done.has(step));
+    node?.classList.toggle("active", task?.state && !done.has(step));
+  });
+  const gateNode = document.querySelector('.canvas-node[data-step="gate"]');
+  gateNode?.classList.toggle("done", task?.state === "approved");
+  gateNode?.classList.toggle("rejected", task?.state === "rejected");
+}
+
+function renderCanvas(task) {
+  if (!task) return;
+  state.taskId = task.task_id;
+  const conflicts = task.payload?.conflicts?.conflicts || [];
+  const rows = task.payload?.baseline?.rows || [];
+  const design = task.payload?.design;
+  const verify = task.payload?.verify;
+  $("#canvas-conflicts").textContent = conflicts.length ? conflicts.length + " 项待裁定" : "未发现冲突";
+  $("#canvas-baseline").textContent = rows.length ? rows.filter((r) => r.current === "TBD").length + " 项现状待采集" : "未生成";
+  $("#canvas-design").textContent = design ? design.rules.length + " 条规则 · " + design.open_questions.length + " 个待答" : "未生成";
+  $("#canvas-verify").textContent = verify ? (verify.passed ? "证据可追溯" : "存在缺口") : "未核验";
+  $("#canvas-gate").textContent = task.gate?.status === "pending" ? "等待签核" : (task.gate?.status || "未开闸门");
+  canvasState(task);
+  $("#canvas-summary").innerHTML = design ? `<p class="lead">${design.pilot_scope}</p>
+    <h4>仍需业务方回答</h4><ul class="list">${(design.open_questions || []).map((q) => `<li>${q}</li>`).join("")}</ul>
+    <h4>验收与边界</h4><ul class="list">${design.acceptance.map((x) => `<li>${x}</li>`).join("")}${design.boundary.map((x) => `<li>${x}</li>`).join("")}</ul>`
+    : '<p class="hint">完成“试点方案”节点后显示范围、验收和待答问题。</p>';
+  const gaps = rows.filter((r) => r.current === "TBD" || (r.gaps || []).length);
+  $("#canvas-gaps").innerHTML = rows.length ? `<ul class="list">${rows.map((r) =>
+    `<li><b>${r.indicator} · ${r.current}</b><br>${(r.gaps || []).join("；")} ${refsHtml(r.evidence)}</li>`).join("")}</ul>`
+    : '<p class="hint">完成指标基线后显示分子、分母、周期和证据缺口。</p>';
+  $("#canvas-history").innerHTML = `<ul class="list">${(task.history || []).slice().reverse().map((h) =>
+    `<li>${h.step ? "完成 " + h.step : (h.gate ? "闸门" + h.gate : "记录")} · ${String(h.at || "").slice(5, 19).replace("T", " ")}${h.role ? " · " + h.role : ""}</li>`).join("") || "<li>暂无轨迹</li>"}</ul>
+    <p class="hint">方案编号 ${task.task_id}；当前 ${TASK_STATE_LABELS[task.state] || task.state}。</p>`;
+  document.querySelectorAll("#canvas-gaps .ref-link").forEach((btn) => { btn.onclick = () => showFact(btn.dataset.fact); });
+}
+
+async function loadCanvasTask(taskId) {
+  try { renderCanvas(await api("/tasks/" + taskId)); }
+  catch (err) { setStatus(err.code + "：" + err.message, "err"); }
+}
+
+async function initEngineerCanvas(ctx) {
+  const preferred = state.taskId || ctx.allTasks?.[0]?.task_id;
+  if (preferred) await loadCanvasTask(preferred);
+}
+
+/* ------------------------------------------------------------------ 数字孪生嵌入 */
+
+let twinReady = false;                                              // 三维 iframe 是否已经回报就绪
+let twinReplayPending = false;                                      // 就绪前点击的回放请求
+
+function initTwin(ctx) {
+  const count = (ctx.waveEvents || []).length;
+  $("#twin-wave-count").textContent = count ? count + " 票最近波次" : "6 票样本";
+  $("#twin-status").textContent = count
+    ? "已联动 " + count + " 票最近判定与处置；回放只重放演示事件，不向现场设备下发指令。"
+    : "暂无已产生的波次事件；可在三维页运行演示波次后回到这里回放。";
+  $("#btn-twin-full").onclick = () => window.open("./scene.html", "_blank", "noopener");
+  const frame = $("#twin-frame");
+  frame.contentWindow?.postMessage({ type: "fde:ping" }, location.origin);   // 主动握手，避免错过 ready 事件
+  $("#btn-twin-replay").onclick = () => {
+    if (!twinReady) {                                                // 场景未就绪时只记一次待执行请求
+      twinReplayPending = true;
+      $("#twin-status").textContent = "三维场景仍在加载，就绪后将自动开始回放。";
+      return;
+    }
+    frame.contentWindow?.postMessage({ type: "fde:replay-wave" }, location.origin);
+    $("#twin-status").textContent = "正在按最近事件流回放；颜色与异常区位置仅用于演示复核流程。";
+  };
+}
+
+// 按角色切换首屏形态：复核员终端、班组长看板、工程师画布；其他角色保留工作面板
+function initRoleFocus(ctx) {
+  const role = state.role;
+  $("#operator-console").hidden = role !== "operator";
+  $("#safety-board").hidden = role !== "safety";
+  $("#engineer-canvas").hidden = role !== "engineer";
+  $("#role-workspace").hidden = ["operator", "safety", "engineer"].includes(role);   // 专属视图替代旧摘要面板
+  document.body.dataset.roleLayout = role;                            // 供 CSS 调整首屏密度
+  if (role === "operator") initOperatorConsole(ctx);
+  if (role === "safety") loadKanban();
+  if (role === "engineer") initEngineerCanvas(ctx);
+}
+
 // 概览：公共指标 + 按角色追加的现场/签核指标
 async function loadOverview() {
   try {
@@ -325,6 +618,8 @@ async function loadOverview() {
       allTasks: allTasks.items || [], waveEvents: wave.items || [] };    // 岗位面板与协作区共用上下文
     renderRoleWorkspace(workspaceCtx);                                  // 先渲染本岗动作
     renderCollaboration(workspaceCtx);                                  // 再渲染共同协作区
+    initRoleFocus(workspaceCtx);                                        // 三个岗位进入专属工作视图
+    initTwin(workspaceCtx);                                             // 数字孪生联动共享事件
     $("#m-health").textContent = health.status === "up" ? "正常" : health.status;   // 业务化状态
     $("#m-env").textContent = "北仑仓演示环境 · " +
       (["fake", "mock"].includes(health.model_provider) ? "规则判定，未连接真实大模型" : "模型：" + health.model_provider); // 环境说明
@@ -707,9 +1002,9 @@ function applyScene(name) {
   });
 }
 
-async function doScan() {
-  if (!can("scan")) { $("#x-error").textContent = "E_PERM：当前角色不能执行扫码判定"; return; }   // 前端兜底
-  const ctx = {                                                         // 组装上下文
+// 扫码上下文唯一组装入口：普通现场表单与复核员终端共用，避免两处字段口径漂移
+function collectScanContext() {
+  return {
     biz_id: $("#x-biz").value.trim(), sku: $("#x-sku").value.trim(),
     base_sku: $("#x-base").value.trim(), spec: $("#x-spec").value.trim(),
     neighbor_specs: $("#x-neighbors").value.split(",").map((x) => x.trim()).filter(Boolean),
@@ -719,6 +1014,11 @@ async function doScan() {
     note_attached: $("#x-attached").value === "true",
     data_asof: $("#x-asof").value.trim(),
   };
+}
+
+async function doScan() {
+  if (!can("scan")) { $("#x-error").textContent = "E_PERM：当前角色不能执行扫码判定"; return; }   // 前端兜底
+  const ctx = collectScanContext();                                     // 与终端共用上下文
   try {
     const decision = await api("/exec/scan", { method: "POST", body: { ctx } }); // 判定
     state.decisionId = decision.decision_id;                            // 记住编号
@@ -796,6 +1096,52 @@ $("#btn-x-metrics").onclick = loadExec;                                   // 刷
 $("#btn-x-events").onclick = loadExecEvents;                              // 刷新交接记录
 $("#btn-x-accept").onclick = () => dispose("accept");                     // 采纳
 $("#btn-x-override").onclick = () => dispose("override");                 // 覆盖闭环
+$("#btn-term-scan").onclick = termScan;                                   // 复核员终端扫码
+$("#btn-term-accept").onclick = () => termDispose("accept");              // 终端确认接手
+$("#btn-term-override").onclick = () => termDispose("override");          // 终端主管覆盖
+$("#btn-term-reset").onclick = () => resetTerminalVerdict();              // 清空本票结果
+$("#btn-term-advanced").onclick = () => {                                 // 展开高级字段
+  const box = $("#term-advanced-box");
+  box.open = !box.open;
+};
+$("#btn-term-full").onclick = () => {                                     // 全屏专注：隐藏控制台导航，Esc 退出
+  const expanded = document.body.classList.toggle("terminal-expanded");
+  $("#btn-term-full").textContent = expanded ? "退出全屏（Esc）" : "全屏专注";
+};
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && document.body.classList.contains("terminal-expanded")) {
+    document.body.classList.remove("terminal-expanded");
+    $("#btn-term-full").textContent = "全屏专注";
+  }
+});
+$("#btn-board-refresh").onclick = loadKanban;                             // 看板刷新
+$("#btn-board-gates").onclick = () => { boardGateOnly = !boardGateOnly; loadKanban(); };
+$("#btn-canvas-new").onclick = async () => {                              // 新建后回到画布显示新任务
+  await createTask();
+  if (state.taskId) { await loadCanvasTask(state.taskId); switchView("overview"); }
+};
+$("#btn-canvas-run").onclick = async () => {                              // 执行后回到画布刷新节点
+  if (!state.taskId) { setStatus("请先新建或从共同看板选择方案", "err"); return; }
+  await runTask();
+  await loadCanvasTask(state.taskId);
+  switchView("overview");
+};
+$("#btn-canvas-open-task").onclick = () => { if (state.taskId) { switchView("tasks"); refreshTask(); } };
+document.addEventListener("keydown", (event) => {                         // 现场回车扫码，避免在输入框外误触
+  if (event.key === "Enter" && state.view === "overview" && state.role === "operator" &&
+      event.target.tagName !== "INPUT" && event.target.tagName !== "TEXTAREA") {
+    termScan();
+  }
+});
+window.addEventListener("message", (event) => {                          // 三维页回报加载状态
+  if (event.origin !== location.origin || event.data?.type !== "fde:ready") return;
+  twinReady = true;
+  $("#twin-status").textContent = "三维场景已连接，可回放最近演示波次；不会向设备下发指令。";
+  if (twinReplayPending) {                                               // 补齐加载前的回放点击
+    twinReplayPending = false;
+    $("#twin-frame").contentWindow?.postMessage({ type: "fde:replay-wave" }, location.origin);
+  }
+});
 
 // 登录门禁：有令牌则用会话角色接管界面，无令牌回登录页（离线演示包除外）
 function bootAuth() {

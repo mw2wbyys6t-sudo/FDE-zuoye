@@ -17,6 +17,8 @@ const ROLE = USER.role || "engineer";                      // 缺省按工程角
 const CAN_SCAN = ["operator", "engineer", "admin"].includes(ROLE);       // 可运行波次/扫码
 const CAN_DISPOSE = ["operator", "safety", "engineer", "admin"].includes(ROLE);   // 可登记处置
 const ROLE_LABEL = { viewer: "只读参观", operator: "复核员", safety: "班组长", engineer: "工程师", admin: "管理员" }[ROLE] || ROLE;
+const EMBED = new URLSearchParams(location.search).get("embed") === "1";   // 嵌入控制台时启用紧凑布局
+let sceneReady = false;                                             // 样本与箱子是否已构建完成
 const $ = (sel) => document.querySelector(sel);            // 选择器简写
 const state = {                                            // 页面状态
   cases: [], boxes: [], model: null, running: false,       // 样本、箱子、模型信息、运行锁
@@ -759,7 +761,8 @@ async function refreshHealth() {
 
 // 按角色显示三维页操作：参观者只读，班组长可回放与处置但不能发起新判定
 function applyRoleControls() {
-  $("#btn-run").hidden = !CAN_SCAN;                            // 运行波次 = 批量扫码
+  if (EMBED) document.body.classList.add("embed-mode");        // 嵌入态：保留场景与回放，隐藏独立页冗余元素
+  $("#btn-run").hidden = EMBED || !CAN_SCAN;                    // 嵌入态不直接发起新判定，只回放已有事件
   $("#dispose").hidden = true;                                 // 初始不显示处置表单
   if (!CAN_DISPOSE) {
     $("#btn-d-submit").hidden = true;                          // 参观者不能提交处置
@@ -789,6 +792,8 @@ async function init() {
       api("/demo/warmup", { method: "POST", body: {} }).catch(() => {});
     }
     applyRoleControls();                                        // 按角色裁剪按钮与提示
+    sceneReady = true;                                          // 此时才允许外层触发回放
+    if (EMBED && window.parent !== window) window.parent.postMessage({ type: "fde:ready" }, location.origin);
   } catch (err) {
     setChip("#dot-api", "#txt-api", "err", "后端未连接");
     toast(`场景加载失败：${err.message}`);
@@ -909,7 +914,15 @@ window.addEventListener("keydown", (event) => {
 });
 
 // 暴露少量句柄，便于自动化截图与现场调视角；不参与业务逻辑
-window.__demo = { state, camera, controls, setView, replayWave, openDispose };
+window.addEventListener("message", (event) => {                        // 控制台孪生卡只发握手/回放指令
+  if (event.origin !== location.origin) return;
+  if (event.data?.type === "fde:ping" && EMBED && sceneReady && window.parent !== window) {
+    window.parent.postMessage({ type: "fde:ready" }, location.origin);   // 响应外层主动握手
+  }
+  if (event.data?.type === "fde:replay-wave") replayWave();              // 只读事件回放，不发起新扫码
+});
 
+window.__demo = { state, camera, controls, setView, replayWave, openDispose,
+                  replay: replayWave, reset: resetScene, embedded: EMBED };   // 供控制台孪生卡调用
 animate();                                                      // 先启动渲染
 init();                                                         // 再拉数据

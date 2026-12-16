@@ -23,6 +23,23 @@
     dedupes: 0,                                                       // 去重次数
   };
 
+  const demoCases = [
+    { biz_id: "W26-1001", sku: "SKU-A-500", spec: "500ml", zone: "A1", note: "" },
+    { biz_id: "W26-1002", sku: "SKU-A-550", spec: "550ml", zone: "A1", note: "" },
+    { biz_id: "W26-1003", sku: "SKU-B-1L", spec: "1L", zone: "B2", note: "" },
+    { biz_id: "W26-1004", sku: "SKU-C-200", spec: "200g", zone: "C1", note: "客户要求换 250g，口头沟通未落单" },
+    { biz_id: "W26-1005", sku: "SKU-D-2P", spec: "2 件装", zone: "D1", note: "" },
+    { biz_id: "W26-1006", sku: "SKU-A-500", spec: "500ml", zone: "A2", note: "" },
+  ];
+  const demoContexts = {
+    "W26-1001": { biz_id: "W26-1001", sku: "SKU-A-500", spec: "500ml", neighbor_specs: [], cancelled: false, system_available: true, data_asof: "2026-12-16 09:00" },
+    "W26-1002": { biz_id: "W26-1002", sku: "SKU-A-550", spec: "550ml", neighbor_specs: ["500ml"], cancelled: false, system_available: true, data_asof: "2026-12-16 09:00" },
+    "W26-1003": { biz_id: "W26-1003", sku: "SKU-B-1L", spec: "1L", neighbor_specs: ["750ml"], cancelled: true, system_available: true, data_asof: "2026-12-16 09:00" },
+    "W26-1004": { biz_id: "W26-1004", sku: "SKU-C-200", spec: "200g", neighbor_specs: ["250g"], cancelled: false, system_available: true, note_text: "客户要求换 250g，口头沟通未落单", note_attached: false, data_asof: "2026-12-16 09:00" },
+    "W26-1005": { biz_id: "W26-1005", sku: "SKU-D-2P", spec: "2 件装", neighbor_specs: [], cancelled: false, system_available: false, data_asof: "2026-12-16 09:00" },
+    "W26-1006": { biz_id: "W26-1006", sku: "SKU-A-500", spec: "500ml", neighbor_specs: ["500ml"], cancelled: false, system_available: true, data_asof: "2026-12-16 09:00" },
+  };
+
   const ok = (data, status = 200) => ({ ok: true, status, json: async () => ({ ok: true, data, error: null }) });   // 成功响应
   const err = (status, code, msg) => ({ ok: false, status, json: async () => ({ ok: false, data: null, error: { code, msg } }) });   // 失败响应
   const id = (p) => p + "-" + Math.random().toString(16).slice(2, 10);   // 生成编号
@@ -127,7 +144,36 @@
       });
       return ok({ items: events.slice(-limit) });
     }
-    if (path === "/demo/events" && method === "GET") {                  // 共同波次交接摘要（静态包无三维页）
+    if (path === "/demo/scene" && method === "GET") {                    // 三维场景样本与模型状态
+      return ok({ warehouse: "远川物流·宁波北仑仓", stations: [
+        { id: "pick", name: "拣选区", x: -7.5 }, { id: "check", name: "复核台", x: 0 },
+        { id: "dock", name: "装车口", x: 7.5 }, { id: "exception", name: "异常区", x: 0, z: -5.2 }],
+        cases: demoCases, rules: [{ id: "R1", name: "规格差异" }, { id: "R2", name: "取消状态" },
+        { id: "R3", name: "说明随单" }, { id: "R4", name: "系统不可用" }], model: { provider: "mock" } });
+    }
+    if (path === "/demo/llm/health") return ok({ provider: "mock", reachable: false, model_present: false });
+    if (path === "/demo/warmup" && method === "POST") return ok({ warmed: false, reason: "offline" });
+    if (path === "/demo/scan" && method === "POST") {                   // 三维页扫码：复用同一规则评估
+      if (!["operator", "engineer", "admin"].includes(r)) return err(403, "E_PERM", "该角色不允许扫码");
+      const ctx = demoContexts[body.biz_id] || demoContexts["W26-1001"];
+      const decision = evaluate(ctx);
+      decision.biz_id = ctx.biz_id; decision.data_asof = ctx.data_asof; decision.created_at = now(); decision.ctx = ctx;
+      db.scans.push(decision);
+      return ok({ biz_id: ctx.biz_id, zone: "A1", sku: ctx.sku, spec: ctx.spec, decision,
+                  explain: { text: decision.reasons.map((x) => x.message).join("；") || "未命中规则，可继续装车",
+                             source: "rules", latency_ms: 0 }, elapsed_ms: 1, model: { provider: "mock" } });
+    }
+    if (path === "/demo/dispose" && method === "POST") {                // 三维页处置
+      if (!["operator", "safety", "engineer", "admin"].includes(r)) return err(403, "E_PERM", "该角色不允许处置");
+      const target = db.scans.find((d) => d.biz_id === body.biz_id);
+      if (!target) return err(400, "E_SCHEMA", "该票还没有判定，请先扫码");
+      if (!body.operator || !body.reason) return err(400, "E_HUMAN_REQUIRED", "处置需填写接手人与原因");
+      const disp = { decision_id: target.decision_id, action: body.action, operator: body.operator,
+                     reason: body.reason, confirmed_at: now() };
+      db.dispositions.push(disp);
+      return ok({ biz_id: body.biz_id, disposition: disp });
+    }
+    if (path === "/demo/events" && method === "GET") {                  // 共同波次与三维回放共用摘要
       const items = db.scans.map((d) => {
         const disp = db.dispositions.find((x) => x.decision_id === d.decision_id);
         return { at: d.created_at || now(), biz_id: d.biz_id, level: d.level,

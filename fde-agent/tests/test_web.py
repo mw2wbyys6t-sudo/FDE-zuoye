@@ -53,5 +53,7 @@ def test_ui_contains_required_views():                          # 四个视图
     """
     html = client.get("/ui/").text                             # 页面源码
     for anchor in ('id="view-overview"', 'id="view-tasks"', 'id="view-wiki"',
-                   'id="view-memory"', 'id="role"'):            # 关键节点
+                   'id="view-memory"', 'id="role"',
+                   'id="operator-console"', 'id="safety-board"',
+                   'id="engineer-canvas"', 'id="digital-twin"'):   # 三种专属视图与孪生卡
         assert anchor in html                                   # 必须存在

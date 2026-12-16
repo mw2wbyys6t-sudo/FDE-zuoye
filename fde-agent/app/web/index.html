@@ -52,7 +52,7 @@
         </div>
         <div class="row-actions" id="role-shortcuts"></div>
       </article>
-      <article class="card role-workspace" id="role-workspace" data-role="viewer">
+      <article class="card role-workspace role-focus" id="role-workspace" data-role="viewer">
         <div class="ws-head">
           <div><span class="ws-eyebrow">MY WORKSPACE · 本岗工作台</span><h3 id="ws-title">岗位待办</h3></div>
           <span class="ws-mode" id="ws-mode">—</span>
@@ -67,12 +67,117 @@
         </div>
       </article>
 
+      <section class="focus-view" id="operator-console" hidden>
+        <div class="terminal-shell">
+          <header class="terminal-top">
+            <div><span class="terminal-live"></span><b>复核终端 · 北仑仓 2 号复核台</b><small>只读快照 / 不阻断输送线</small></div>
+            <div class="terminal-stats"><span>待接手 <b id="term-open">—</b></span><span>超时 <b id="term-overdue">—</b></span><span>闭环率 <b id="term-rate">—</b></span><button class="btn term-full-btn" id="btn-term-full" type="button">全屏专注</button></div>
+          </header>
+          <div class="terminal-body">
+            <aside class="terminal-queue">
+              <h4>本票快速选择</h4>
+              <button class="terminal-scene" data-term-scene="cancelled"><b>取消单仍流转</b><small>R2 · 交波次计划员</small></button>
+              <button class="terminal-scene" data-term-scene="similar"><b>相邻规格不同</b><small>R1 · 核对包装与货位</small></button>
+              <button class="terminal-scene" data-term-scene="system"><b>关键系统中断</b><small>R4 · 快照 + 人工接手</small></button>
+              <button class="terminal-scene" data-term-scene="note"><b>说明未随单</b><small>R3 · 补齐交接信息</small></button>
+              <button class="terminal-scene" data-term-scene="normal"><b>正常拣选</b><small>未命中规则，放行</small></button>
+            </aside>
+            <main class="terminal-main">
+              <div class="terminal-ticket">
+                <div><small>当前业务编号</small><b id="term-biz">WV-3001</b></div>
+                <div><small>SKU / 规格</small><b id="term-sku">SKU-A500 · 500ml</b></div>
+                <div><small>数据截止</small><b id="term-asof">2026-11-19 09:00</b></div>
+              </div>
+              <div class="terminal-verdict" id="term-verdict">
+                <span class="terminal-badge idle">待扫码</span>
+                <div><h3>选择左侧现场情况，然后执行核对</h3><p>系统只给出提示，不自动修改 WMS 状态；挂起票必须完成交接三要素。</p></div>
+              </div>
+              <ul class="terminal-reasons" id="term-reasons"></ul>
+              <div class="terminal-actions">
+                <button class="btn primary" id="btn-term-scan">扫码核对（Enter）</button>
+                <button class="btn" id="btn-term-reset">清空本票</button>
+                <button class="btn" id="btn-term-advanced">高级字段</button>
+              </div>
+              <div class="terminal-dispose" id="term-dispose" hidden>
+                <label><span>实际接手人 *</span><input id="term-operator" value="值班组长" maxlength="40"></label>
+                <label><span>异常原因 / 交接说明 *</span><input id="term-reason" maxlength="200" placeholder="写清规则、当前状态和下一责任人"></label>
+                <label><span>对方确认时间 *</span><input id="term-confirmed" placeholder="如 2026-12-16T09:06"></label>
+                <div class="row-actions"><button class="btn primary" id="btn-term-accept">确认接手并闭环</button><button class="btn" id="btn-term-override">主管覆盖（留痕）</button></div>
+              </div>
+              <p class="hint" id="term-message"></p>
+            </main>
+            <aside class="terminal-history">
+              <h4>最近交接</h4>
+              <ul id="term-history" class="terminal-history-list"><li class="hint">暂无记录</li></ul>
+            </aside>
+          </div>
+        </div>
+        <details class="adv terminal-advanced" id="term-advanced-box">
+          <summary>本票高级字段（接口联调 / 异常复现）</summary>
+          <div class="form" id="term-fields"></div>
+        </details>
+      </section>
+
+      <section class="focus-view" id="safety-board" hidden>
+        <div class="kanban-head">
+          <div><h3>方案签核队列</h3><p class="hint">按“待核对 / 待签核 / 已批准 / 已驳回”分组；点击卡片查看证据、口径和停止条件。</p></div>
+          <div class="row-actions"><button class="btn" id="btn-board-refresh">刷新队列</button><button class="btn primary" id="btn-board-gates">只看待签核</button></div>
+        </div>
+        <div class="kanban-grid" id="task-kanban"></div>
+        <article class="card board-detail" id="board-detail">
+          <div class="row"><h3 id="board-detail-title">选择一张方案卡片</h3><span class="tag neutral">签核前核对</span></div>
+          <div id="board-detail-body"><p class="hint">点击上方任意任务，这里展示冲突、指标基线、试点范围与证据缺口。</p></div>
+        </article>
+      </section>
+
+      <section class="focus-view" id="engineer-canvas" hidden>
+        <div class="canvas-head">
+          <div><h3>方案生产线</h3><p class="hint">从事实台账到可签核方案；每个节点保留输入、产物和证据，不跳过人工闸门。</p></div>
+          <div class="row-actions"><button class="btn primary" id="btn-canvas-new">新建核对任务</button><button class="btn" id="btn-canvas-run">运行到证据核验</button></div>
+        </div>
+        <div class="canvas-flow" id="canvas-flow">
+          <div class="canvas-node" data-step="conflicts"><span>01</span><b>口径冲突</b><small>数值 / 定义 / 范围</small><em id="canvas-conflicts">—</em></div>
+          <i>→</i>
+          <div class="canvas-node" data-step="baseline"><span>02</span><b>指标基线</b><small>分子 / 分母 / 周期</small><em id="canvas-baseline">—</em></div>
+          <i>→</i>
+          <div class="canvas-node" data-step="design"><span>03</span><b>试点方案</b><small>规则 / 验收 / 停止条件</small><em id="canvas-design">—</em></div>
+          <i>→</i>
+          <div class="canvas-node" data-step="verify"><span>04</span><b>证据核验</b><small>事实编号可追溯</small><em id="canvas-verify">—</em></div>
+          <i>→</i>
+          <div class="canvas-node gate" data-step="gate"><span>05</span><b>人工签核</b><small>班组长 / 管理员</small><em id="canvas-gate">—</em></div>
+        </div>
+        <div class="canvas-grid">
+          <article class="card"><div class="row"><h3>当前方案与待答问题</h3><button class="btn" id="btn-canvas-open-task">完整证据页 ↗</button></div><div id="canvas-summary"><p class="hint">新建或选择任务后显示。</p></div></article>
+          <article class="card"><h3>证据与口径缺口</h3><div id="canvas-gaps"><p class="hint">尚未加载基线。</p></div></article>
+          <article class="card"><h3>版本与交接记录</h3><div id="canvas-history"><p class="hint">尚未加载任务轨迹。</p></div></article>
+        </div>
+      </section>
+
       <div class="grid cards" id="overview-cards">
         <article class="card focus-card" data-card="scans" hidden><h3>演示累计核对票数</h3><p class="metric" id="m-scans">—</p><p class="hint" id="m-scans-sub">—</p></article>
         <article class="card focus-card danger" data-card="holds" hidden><h3>未闭环挂起票</h3><p class="metric" id="m-holds">—</p><p class="hint" id="m-holds-sub">—</p></article>
         <article class="card focus-card" data-card="tasks" hidden><h3>待签核试点方案</h3><p class="metric" id="m-gates">—</p><p class="hint" id="m-gates-sub">—</p></article>
         <article class="card focus-card" data-card="wiki"><h3>我可查阅的作业规则</h3><p class="metric" id="m-wiki">—</p><p class="hint" id="m-wiki-hint">已发布且对本岗位可见</p></article>
       </div>
+
+      <article class="card twin-card" id="digital-twin">
+        <div class="row twin-head">
+          <div>
+            <h3>北仑仓数字孪生 · 复核—集货—装车</h3>
+            <p class="hint" id="twin-status">读取演示波次事件流，按最近一次判定与处置回放；未直连真实 WMS/OMS。</p>
+          </div>
+          <div class="row-actions">
+            <span class="twin-live"><i></i>事件流只读联动</span>
+            <button class="btn" id="btn-twin-replay">回放最近波次</button>
+            <button class="btn" id="btn-twin-full">全屏打开 ↗</button>
+          </div>
+        </div>
+        <div class="twin-stage">
+          <iframe id="twin-frame" title="北仑仓三维数字孪生" src="./scene.html?embed=1" loading="lazy"></iframe>
+          <div class="twin-corner twin-corner-left"><b id="twin-wave-count">6 票样本</b><span>拣选 → 复核 → 装车 / 异常区</span></div>
+          <div class="twin-corner twin-corner-right"><span class="legend-dot pass"></span>放行 <span class="legend-dot hint"></span>提示 <span class="legend-dot hold"></span>挂起</div>
+        </div>
+      </article>
 
       <article class="card collaboration-card">
         <div class="row">

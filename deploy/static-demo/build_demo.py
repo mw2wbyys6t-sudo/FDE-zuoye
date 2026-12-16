@@ -11,7 +11,8 @@ WEB = ROOT / "fde-agent" / "app" / "web"                      # 源前端
 MOCK = Path(__file__).resolve().parent / "mock.js"             # 演示拦截脚本
 CONTENT = Path(__file__).resolve().parent / "demo-content.js"   # 脱敏业务内容包
 ASSETS = ("index.html", "styles.css", "app.js",
-          "login.html", "login.css", "login.js")               # 必需资源（含登录页）
+          "login.html", "login.css", "login.js",
+          "scene.html", "scene.css", "scene.js")               # 必需资源（含登录页与数字孪生）
 BANNER = ('<div class="demo-banner">演示模式 · 数据为合成样例，不连接后端，'
           '不代表真实业务结果</div>')                          # 顶部横幅
 BANNER_CSS = ("\n/* 演示横幅：置于页面顶部，明确数据性质 */\n"
@@ -35,6 +36,9 @@ def build(out_dir: Path) -> int:                              # 构建
         if not src.exists():                                   # 缺文件
             raise FileNotFoundError(str(src))                  # 直接失败
         shutil.copy2(src, public / name)                       # 复制
+    vendor = WEB / "vendor"                                    # Three.js 本地依赖
+    if vendor.exists():
+        shutil.copytree(vendor, public / "vendor")              # 保留 vendor/ 相对路径，离线可用
     shutil.copy2(MOCK, public / "mock.js")                      # 复制拦截脚本
     if CONTENT.exists():                                       # 业务内容包（事实摘要/规则/基线）
         shutil.copy2(CONTENT, public / "demo-content.js")       # 复制
@@ -48,10 +52,13 @@ def build(out_dir: Path) -> int:                              # 构建
     if BANNER not in html:                                     # 避免重复插入
         html = html.replace('<div class="app">', BANNER + "\n<div class=\"app\">")   # 插入横幅
     html = html.replace("· 北仑仓拣选与装车核验</title>", "· 离线演示</title>")   # 标题标注离线演示
-    # 三维场景依赖后端接口，静态包里没有该页面，去掉入口避免点击 404
-    html = "\n".join(line for line in html.splitlines()
-                     if 'href="./scene.html"' not in line)          # 移除三维入口
     index.write_text(html, encoding="utf-8")                    # 写回
+
+    scene = public / "scene.html"                              # 三维页同样注入离线接口
+    shtml = scene.read_text(encoding="utf-8")
+    shtml = shtml.replace('<script src="./scene.js"></script>',
+                          '<script src="./demo-content.js"></script>\n<script src="./mock.js"></script>\n<script src="./scene.js"></script>')
+    scene.write_text(shtml, encoding="utf-8")                   # 写回
 
     css = public / "styles.css"                                # 样式
     text = css.read_text(encoding="utf-8")                      # 读取

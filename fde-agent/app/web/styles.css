@@ -174,6 +174,105 @@ body{margin:0;background:var(--bg);color:var(--text);
 .ws-guide .action-list{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 18px;margin:4px 0 0;padding-left:18px}
 .ws-guide .action-list li{font-size:12px;margin:3px 0}
 
+/* 复核员专注终端：深色工业台面，三栏队列—票据—交接 */
+.focus-view{display:flex;flex-direction:column;gap:14px}
+.focus-view[hidden]{display:none!important}
+.terminal-shell{background:#101820;color:#dbe4eb;border-radius:12px;overflow:hidden;border:1px solid #263746}
+.terminal-top{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:11px 16px;background:#15212b;border-bottom:1px solid #28404f}
+.terminal-top>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.terminal-top b{font-size:14px;color:#fff}
+.terminal-top small{color:#8295a3;font-size:11px}
+.terminal-live{width:8px;height:8px;border-radius:50%;background:#25d366;box-shadow:0 0 0 4px rgba(37,211,102,.12)}
+.terminal-stats span{font-size:11px;color:#93a7b5}
+.terminal-stats b{font-size:15px;margin-left:4px;color:#fff}
+.terminal-body{display:grid;grid-template-columns:190px minmax(360px,1fr) 210px;min-height:410px}
+.terminal-queue,.terminal-history{padding:13px;background:#121d26}
+.terminal-queue{border-right:1px solid #263746}.terminal-history{border-left:1px solid #263746}
+.terminal-queue h4,.terminal-history h4{margin:0 0 10px;font-size:11px;color:#7f96a6;letter-spacing:.08em}
+.terminal-scene{appearance:none;width:100%;text-align:left;border:1px solid #283c4b;background:#172530;color:#dbe4eb;
+  border-radius:7px;padding:10px;margin-bottom:8px;cursor:pointer;display:flex;flex-direction:column;gap:3px;font-family:inherit}
+.terminal-scene b{font-size:12px}.terminal-scene small{font-size:10px;color:#8ea3b2}
+.terminal-scene:hover,.terminal-scene.active{border-color:#19b76b;background:#17352a}
+.terminal-main{padding:18px 20px;background:#0e161d}
+.terminal-ticket{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:10px;padding-bottom:13px;border-bottom:1px solid #253642}
+.terminal-ticket small{display:block;color:#78909f;font-size:10px}.terminal-ticket b{font-size:13px;color:#eaf2f7}
+.terminal-verdict{display:flex;gap:13px;align-items:flex-start;padding:15px;margin-top:14px;border-radius:9px;
+  background:#17232c;border-left:4px solid #617483}
+.terminal-verdict.pass{border-color:#25d366;background:#12291f}.terminal-verdict.hint{border-color:#e0a92e;background:#2b2515}
+.terminal-verdict.hold{border-color:#ff6258;background:#321b1b}
+.terminal-verdict h3{margin:0 0 4px;font-size:16px;color:#fff}.terminal-verdict p{margin:0;font-size:11px;color:#9db0bd}
+.terminal-badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;white-space:nowrap;background:#31434f;color:#dbe4eb}
+.terminal-badge.pass{background:#145c38;color:#a9f5c9}.terminal-badge.hint{background:#66501a;color:#ffe3a1}
+.terminal-badge.hold{background:#6e2522;color:#ffd0cc}
+.terminal-reasons{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:7px;max-height:120px;overflow:auto}
+.terminal-reasons li{display:grid;grid-template-columns:130px 1fr auto;gap:10px;font-size:12px;padding:8px 10px;background:#15212a;border-radius:6px}
+.terminal-reasons b{color:#ffd58a}.terminal-reasons span{color:#c5d2db}.terminal-reasons small{color:#78909f}
+.terminal-actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.terminal-shell .btn{background:#1c2b36;color:#dbe4eb;border-color:#344b5b}.terminal-shell .btn:hover{background:#243947}
+.terminal-shell .btn.primary{background:#0ea55c;border-color:#0ea55c;color:#fff}
+.terminal-dispose{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px;padding:12px;background:#17232c;border-radius:8px}
+.terminal-dispose label{display:flex;flex-direction:column;gap:4px;font-size:10px;color:#8fa5b4}
+.terminal-dispose input{background:#0f1920;border:1px solid #344b5b;color:#e6eef3;border-radius:5px;padding:8px;font-size:12px}
+.terminal-dispose .row-actions{grid-column:1/-1}
+.terminal-main .hint{color:#8fa5b4;margin-bottom:0}
+.terminal-history-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;overflow:auto;max-height:340px}
+.terminal-history-list li{display:grid;grid-template-columns:1fr auto;gap:3px;padding:8px;background:#172530;border-radius:6px}
+.terminal-history-list b{font-size:11px}.terminal-history-list small{grid-column:1/-1;color:#849aa9;font-size:10px}
+.terminal-mini{font-size:10px}.terminal-mini.hold{color:#ff9b94}.terminal-mini.hint{color:#ffd58a}.terminal-mini.pass{color:#7ee2a8}
+.terminal-advanced{background:var(--surface);padding:10px 16px;border-radius:8px}
+.term-full-btn{padding:4px 10px!important;font-size:11px!important}
+body.terminal-expanded{overflow:hidden}
+body.terminal-expanded #operator-console{position:fixed;inset:0;z-index:1200;background:#0e161d;padding:14px;overflow:auto}
+body.terminal-expanded .terminal-shell{min-height:calc(100vh - 28px)}
+body.terminal-expanded .terminal-body{min-height:calc(100vh - 105px)}
+
+/* 班组长四列队列 */
+.kanban-head,.canvas-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.kanban-head h3,.canvas-head h3{margin:0 0 4px;font-size:17px}
+.kanban-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kanban-column{background:#eef1f3;border-radius:10px;padding:10px;min-height:210px}
+.kanban-column>header{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;font-size:12px;color:#4d5963}
+.kanban-column>header span{background:#fff;border-radius:999px;padding:1px 8px;font-size:11px}
+.kanban-cards{display:flex;flex-direction:column;gap:8px}
+.kanban-card{appearance:none;text-align:left;background:#fff;border:1px solid var(--border);border-radius:8px;padding:11px;
+  cursor:pointer;display:flex;flex-direction:column;gap:4px;font-family:inherit;color:var(--text)}
+.kanban-card:hover{border-color:#9a6100;box-shadow:0 3px 9px rgba(23,24,26,.07)}
+.kanban-card.pending{border-left:3px solid #d29922}
+.kanban-card b{font-size:12px}.kanban-card small{font-size:10px;color:var(--muted)}
+.kanban-card em{font-style:normal;font-size:10px;color:#8a949c}.kanban-card span{font-size:11px;color:#9a6100;margin-top:3px}
+.board-detail{margin-top:2px}.board-detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.board-detail-grid h4{margin:8px 0 4px;color:var(--muted);font-size:12px}.board-detail-grid p{font-size:13px}
+.board-decide{display:flex;gap:8px;margin-top:14px;padding-top:12px;border-top:1px dashed var(--border);flex-wrap:wrap}
+.board-decide .input{flex:1;min-width:220px}
+
+/* 工程师方案画布 */
+.canvas-flow{display:flex;align-items:stretch;gap:8px;overflow-x:auto;padding:4px 0 10px}
+.canvas-flow>i{font-style:normal;align-self:center;color:#9aa6ae}
+.canvas-node{min-width:155px;flex:1;background:#fff;border:1px solid var(--border);border-radius:10px;padding:12px;position:relative}
+.canvas-node span{font-size:10px;color:#2f639e;letter-spacing:.1em}
+.canvas-node b{display:block;font-size:13px;margin:3px 0}.canvas-node small{display:block;color:var(--muted);font-size:10px}
+.canvas-node em{display:block;font-style:normal;font-size:11px;color:#2f639e;margin-top:8px}
+.canvas-node.done{background:#edf7f1;border-color:#9fd8bd}.canvas-node.done::after{content:"✓";position:absolute;right:10px;top:10px;color:#0a8f52}
+.canvas-node.active{outline:2px solid rgba(47,99,158,.28)}
+.canvas-node.gate{background:#fff8e9}.canvas-node.gate.done{background:#edf7f1}.canvas-node.gate.rejected{background:#fff0ee}
+.canvas-grid{display:grid;grid-template-columns:1.1fr 1fr .9fr;gap:14px}
+.canvas-grid .card{padding:15px}.canvas-grid h3{font-size:14px}
+
+/* 数字孪生嵌入卡：固定高度，避免三维画布把首页撑得过长 */
+.twin-card{padding:14px 16px;overflow:hidden}
+.twin-head{align-items:flex-start;margin-bottom:10px}.twin-head h3{margin-bottom:3px}
+.twin-head .hint{margin:0}
+.twin-live{font-size:11px;color:var(--brand-text);display:inline-flex;align-items:center;gap:5px}
+.twin-live i{width:7px;height:7px;border-radius:50%;background:var(--brand)}
+.twin-stage{position:relative;height:390px;border-radius:10px;overflow:hidden;background:#0d1117;border:1px solid #263746}
+.twin-stage iframe{width:100%;height:100%;border:0;display:block}
+.twin-corner{position:absolute;bottom:10px;padding:7px 10px;background:rgba(10,17,23,.78);border:1px solid rgba(255,255,255,.1);
+  border-radius:7px;color:#aebdc7;font-size:10px;pointer-events:none;backdrop-filter:blur(4px)}
+.twin-corner-left{left:12px;display:flex;flex-direction:column;gap:2px}.twin-corner-left b{color:#e7eef3;font-size:11px}
+.twin-corner-right{right:12px;display:flex;align-items:center;gap:5px}
+.legend-dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-left:6px}
+.legend-dot.pass{background:#2ea043}.legend-dot.hint{background:#d29922}.legend-dot.hold{background:#f85149}
+
 /* 共同协作看板：中性色，强调“同一事实、同一进度” */
 .collaboration-card{border-top:3px solid #87939e}
 .collab-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:10px}
@@ -227,9 +326,22 @@ button.collab-link:hover b{color:var(--brand-text);text-decoration:underline}
   .cols,.form,.split,.overview-two-cols{grid-template-columns:1fr} /* 单列堆叠 */
   .ws-grid,.collab-grid{grid-template-columns:1fr}     /* 岗位面板与协作区单列 */
   .ws-guide .action-list{grid-template-columns:1fr}     /* 交接提醒单列 */
+  .terminal-body{grid-template-columns:170px 1fr}      /* 历史记录移到下方 */
+  .terminal-history{grid-column:1/-1;border-left:0;border-top:1px solid #263746}
+  .terminal-history-list{max-height:130px}
+  .kanban-grid{grid-template-columns:repeat(2,1fr)}    /* 看板两列 */
+  .canvas-grid{grid-template-columns:1fr}              /* 画布详情单列 */
+  .twin-stage{height:320px}                            /* 平板孪生高度 */
 }
-@media (max-width:560px){
+@media (max-width:640px){
+  .terminal-body{grid-template-columns:1fr}            /* 终端单列 */
+  .terminal-queue{border-right:0;border-bottom:1px solid #263746;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .terminal-queue h4{grid-column:1/-1}.terminal-scene{margin:0}
+  .terminal-ticket,.terminal-dispose{grid-template-columns:1fr} /* 票据字段堆叠 */
+  .terminal-reasons li{grid-template-columns:1fr;gap:3px}
+  .kanban-grid,.board-detail-grid{grid-template-columns:1fr} /* 看板单列 */
   .grid.cards,.baseline-grid,.ws-action-grid,.ws-action-grid.two,.pipeline{grid-template-columns:1fr} /* 手机单列 */
   .controls{flex-wrap:wrap;justify-content:flex-end}   /* 顶栏换行 */
   .ws-split-head{align-items:flex-start;flex-direction:column} /* 签核队列按钮换行 */
+  .twin-stage{height:260px}.twin-corner-right{display:none} /* 手机只保留左侧状态 */
 }
