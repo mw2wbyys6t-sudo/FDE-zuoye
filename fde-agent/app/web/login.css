@@ -23,7 +23,8 @@ body{margin:0;background:var(--bg);color:var(--text);
 
 /* 左侧品牌面板：深色底，信息密度低，只讲清业务边界 */
 .brand-panel{background:#12161a;color:#cfd3d8;display:flex;flex-direction:column;gap:14px}
-.brand{display:flex;align-items:center;gap:8px;color:#fff;font-weight:600;font-size:15px}
+.brand{display:flex;align-items:center;gap:8px;color:#fff;font-weight:600;font-size:17px;letter-spacing:.08em}
+.brand i{font-style:normal;font-size:10px;letter-spacing:.16em;color:#7f8a93;font-weight:500} /* 英文副标 */
 .dot{width:8px;height:8px;border-radius:50%;background:var(--brand)}
 .brand-panel h1{margin:10px 0 0;font-size:22px;line-height:1.35;color:#fff}
 .brand-panel .sub{margin:0;color:#9aa1a8;font-size:13px}

@@ -8,6 +8,8 @@
 
 ```
 ├─ README.md
+├─ fde-agent/                                    # 可运行系统、测试与 WMS 报表
+├─ deploy/static-demo/                           # 无后端静态演示包
 └─ docs/
    ├─ 远川物流-拣完了，却装错了车-四份可核对资料.html   # 客户简报 / 现状信息请求表 / 访谈材料
    ├─ discovery-report.md                              # 业务需求发现报告（36 条事实、四来源核对、REQ-1~6）
@@ -154,8 +156,9 @@
 cd fde-agent
 pip install -r requirements.txt
 uvicorn app.main:app --port 8000     # 控制台 http://127.0.0.1:8000/ui/
-pytest -q                            # 75 项单元测试
+pytest -q                            # 119 项单元/接口测试（含 WMS 报表与 Agent 证据边界）
 python scripts/verify_p0.py          # 逐阶段验收脚本 p0…p8
+python -m scripts.seed_wms_demo      # 可选：首次导入 WMS 合成库存/出库批次
 ```
 
 **目录职责**
@@ -169,14 +172,15 @@ python scripts/verify_p0.py          # 逐阶段验收脚本 p0…p8
 | `app/agents/` | A1 证据抽取、A2 冲突检测、A3 口径基线、A4 方案生成、A5 独立核验 |
 | `app/orchestrator/` | 任务状态机、幂等复用、断点续跑、人工闸门 |
 | `app/execution/` | 现场规则引擎、事件溯源、处置闭环、CSV 导入与回放评估 |
-| `app/web/` | 零构建控制台（概览 / 任务编排 / Wiki / 记忆审计 / 现场执行） |
+| `app/wms/` | 库存/出库 CSV 适配、SQLite 批次报表、SQL 统计与 Agent 证据校验 |
+| `app/web/` | 零构建控制台（岗位工作台 / 任务 / Wiki / 记忆 / 现场执行 / WMS 报表 / 三维孪生） |
 | `data/sample/` | 合成样例 CSV（**非真实数据**） |
 | `scripts/` | 入库、验收、评估门禁、压测、故障演练、回放 |
-| `tests/` | 75 项单元测试 |
+| `tests/` | 119 项单元与接口测试 |
 
 **数据与边界**
 
-- 全部数据为合成样例，不接真实 WMS/OMS/扫码终端；`var/` 运行时目录不纳入版本库。
+- 演示数据为合成样例；WMS 报表另支持导入真实导出的库存/出库 CSV，但尚无 WMS/OMS 实时 API 凭据与文档，不能宣称实时同步。`var/` 运行时目录与本地数据库不纳入版本库。
 - 角色通过请求头 `X-Role` 传递，仅用于演示，生产须由网关注入。
 - 现场规则（R1–R4）尚未经真实历史数据验证，回放评估台的样例结果为精确率 0.50 / 召回率 0.80，不可作为业务结论。
 
@@ -188,7 +192,7 @@ python scripts/verify_p0.py          # 逐阶段验收脚本 p0…p8
 python deploy/static-demo/build_demo.py    # 产出 deploy/static-demo/dist/public/
 ```
 
-- `mock.js` 拦截 `/v1` 请求，用内存合成数据实现概览、任务编排、Wiki 双模式、记忆审计、现场执行五组接口。
+- `mock.js` 拦截 `/v1` 请求，用内存合成数据实现概览、任务编排、Wiki 双模式、记忆审计、现场执行与 WMS 库存/出库报表接口；离线 CSV 导入只提示需运行后端，不假装落库。
 - `build_demo.py` 复制前端资源、注入 mock 脚本与演示横幅；`dist/` 为构建产物，已加入忽略规则。
 - 已部署实例：`https://37ko78czrou73h0ul8b.traesite.cn`（仅自己可见）。
 - 边界：数据在内存中，刷新即重置；页面顶部保留"演示模式"横幅；这是演示外壳，不是系统本体，真实系统需运行 `fde-agent`。
