@@ -38,14 +38,16 @@
 
 ## 复现与边界
 
+以下命令均在仓库根目录执行（`test/` 为报告与附件目录，`fde-agent/` 为被测项目）：
+
 ```bash
 # SCA / SBOM
-pip-audit -r fde-agent/requirements.txt -f json -o pip-audit.json
+pip-audit -r fde-agent/requirements.txt -f json -o test/安全测试附件/pip-audit.json
 pip-audit -r fde-agent/requirements.txt -f cyclonedx-json -o sbom-python.cdx.json
 cyclonedx-py requirements fde-agent/requirements.txt --of JSON --sv 1.5 -o sbom-cdx-py.json
 
 # SAST
-python -m bandit -r fde-agent/app -f json -o bandit-app.json
+python -m bandit -r fde-agent/app -f json -o test/安全测试附件/bandit-app.json
 
 # Scorecard（远程公开仓库）
 scorecard --repo=github.com/mw2wbyys6t-sudo/FDE-zuoye --format json --show-details \
