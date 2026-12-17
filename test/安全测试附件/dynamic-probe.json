@@ -1,0 +1,427 @@
+{
+  "no_auth_kb_stats": {
+    "status": 403,
+    "elapsed_ms": 41.9,
+    "ok": false,
+    "error": {
+      "code": "E_PERM",
+      "msg": "未登录或会话已过期"
+    },
+    "data_brief": null
+  },
+  "bad_role_kb_stats": {
+    "status": 403,
+    "elapsed_ms": 2.7,
+    "ok": false,
+    "error": {
+      "code": "E_PERM",
+      "msg": "角色未授权"
+    },
+    "data_brief": null
+  },
+  "viewer_kb_stats": {
+    "status": 200,
+    "elapsed_ms": 3.9,
+    "ok": true,
+    "error": null,
+    "data_brief": {}
+  },
+  "login_ok": {
+    "status": 200,
+    "elapsed_ms": 3.1,
+    "ok": true,
+    "error": null,
+    "data_brief": {
+      "user": {
+        "username": "viewer",
+        "role": "viewer",
+        "display_name": "参观者·访客"
+      },
+      "token": "lyPOGfyXoFYHJ6DoXPBpsCDv_2EXHiiJ"
+    }
+  },
+  "token_me": {
+    "status": 200,
+    "elapsed_ms": 2.3,
+    "ok": true,
+    "error": null,
+    "data_brief": {}
+  },
+  "token_kb_stats": {
+    "status": 200,
+    "elapsed_ms": 2.0,
+    "ok": true,
+    "error": null,
+    "data_brief": {}
+  },
+  "logout": {
+    "status": 200,
+    "elapsed_ms": 2.0,
+    "ok": true,
+    "error": null,
+    "data_brief": {
+      "closed": true
+    }
+  },
+  "token_after_logout": {
+    "status": 403,
+    "elapsed_ms": 1.9,
+    "ok": false,
+    "error": {
+      "code": "E_PERM",
+      "msg": "未登录或会话已过期"
+    },
+    "data_brief": null
+  },
+  "wrong_password": {
+    "status": 401,
+    "elapsed_ms": 1.7,
+    "ok": false,
+    "error": {
+      "code": "E_UNAUTHORIZED",
+      "msg": "账号或口令不正确"
+    },
+    "data_brief": null
+  },
+  "accounts_public": {
+    "status": 200,
+    "elapsed_ms": 2.2,
+    "ok": true,
+    "error": null,
+    "data_brief": {
+      "count": 5,
+      "items": [
+        {
+          "username": "admin",
+          "display_name": "管理员·吴清和",
+          "role": "admin"
+        },
+        {
+          "username": "engineer",
+          "display_name": "工程师·林知远",
+          "role": "engineer"
+        }
+      ]
+    }
+  },
+  "bruteforce_1": {
+    "status": 401,
+    "elapsed_ms": 2.0,
+    "ok": false,
+    "error": {
+      "code": "E_UNAUTHORIZED",
+      "msg": "账号或口令不正确"
+    },
+    "data_brief": null
+  },
+  "bruteforce_2": {
+    "status": 401,
+    "elapsed_ms": 2.0,
+    "ok": false,
+    "error": {
+      "code": "E_UNAUTHORIZED",
+      "msg": "账号或口令不正确"
+    },
+    "data_brief": null
+  },
+  "bruteforce_3": {
+    "status": 401,
+    "elapsed_ms": 2.0,
+    "ok": false,
+    "error": {
+      "code": "E_UNAUTHORIZED",
+      "msg": "账号或口令不正确"
+    },
+    "data_brief": null
+  },
+  "bruteforce_4": {
+    "status": 401,
+    "elapsed_ms": 2.5,
+    "ok": false,
+    "error": {
+      "code": "E_UNAUTHORIZED",
+      "msg": "账号或口令不正确"
+    },
+    "data_brief": null
+  },
+  "bruteforce_5": {
+    "status": 401,
+    "elapsed_ms": 2.0,
+    "ok": false,
+    "error": {
+      "code": "E_UNAUTHORIZED",
+      "msg": "账号或口令不正确"
+    },
+    "data_brief": null
+  },
+  "bruteforce_6": {
+    "status": 423,
+    "elapsed_ms": 1.9,
+    "ok": false,
+    "error": {
+      "code": "E_LOCKED",
+      "msg": "失败次数过多，请 300 秒后再试"
+    },
+    "data_brief": null
+  },
+  "bruteforce_summary": {
+    "statuses": [
+      401,
+      401,
+      401,
+      401,
+      401,
+      423
+    ]
+  },
+  "headers_ui": {
+    "status": 200,
+    "headers": {
+      "server": "uvicorn"
+    },
+    "all_header_names": [
+      "accept-ranges",
+      "content-length",
+      "content-type",
+      "date",
+      "etag",
+      "last-modified",
+      "server"
+    ]
+  },
+  "headers_health": {
+    "status": 200,
+    "headers": {
+      "server": "uvicorn"
+    },
+    "all_header_names": [
+      "content-length",
+      "content-type",
+      "date",
+      "server"
+    ]
+  },
+  "static_traversal_1": {
+    "status": 404,
+    "elapsed_ms": 2.2,
+    "ok": false,
+    "error": {
+      "code": "E_INTERNAL",
+      "msg": "Not Found"
+    },
+    "data_brief": null
+  },
+  "static_traversal_2": {
+    "status": 404,
+    "elapsed_ms": 3.1,
+    "ok": false,
+    "error": {
+      "code": "E_INTERNAL",
+      "msg": "Not Found"
+    },
+    "data_brief": null
+  },
+  "static_traversal_3": {
+    "status": 404,
+    "elapsed_ms": 13.7,
+    "ok": false,
+    "error": {
+      "code": "E_INTERNAL",
+      "msg": "Not Found"
+    },
+    "data_brief": null
+  },
+  "wms_import": {
+    "status": 200,
+    "elapsed_ms": 8.5,
+    "ok": true,
+    "error": null,
+    "data_brief": {}
+  },
+  "wms_baseline": {
+    "status": 200,
+    "elapsed_ms": 6.7,
+    "ok": true,
+    "error": null,
+    "data_brief": {
+      "total": 18,
+      "items": [
+        {
+          "sku": "SKU-C100",
+          "name": "橙味饮料100ml",
+          "category": "饮料",
+          "location": "A-02-02",
+          "on_hand": 0,
+          "locked": 0,
+          "safety_stock": 80,
+          "unit": "瓶",
+          "updated_at": "2026-12-16T08:30:00",
+          "available": 0,
+          "risk": "out"
+        },
+        {
+          "sku": "SKU-P1500",
+          "name": "气泡水480ml",
+          "category": "饮料",
+          "location": "A-04-01",
+          "on_hand": 0,
+          "locked": 6,
+          "safety_stock": 100,
+          "unit": "瓶",
+          "updated_at": "2026-12-16T08:30:00",
+          "available": -6,
+          "risk": "out"
+        }
+      ]
+    }
+  },
+  "sqli_q": {
+    "status": 200,
+    "elapsed_ms": 4.5,
+    "ok": true,
+    "error": null,
+    "data_brief": {
+      "total": 0,
+      "items": []
+    }
+  },
+  "sqli_risk": {
+    "status": 400,
+    "elapsed_ms": 3.2,
+    "ok": false,
+    "error": {
+      "code": "E_SCHEMA",
+      "msg": "请求参数不符合约定结构"
+    },
+    "data_brief": null
+  },
+  "wildcard_q": {
+    "status": 200,
+    "elapsed_ms": 4.2,
+    "ok": true,
+    "error": null,
+    "data_brief": {
+      "total": 18,
+      "items": [
+        {
+          "sku": "SKU-C100",
+          "name": "橙味饮料100ml",
+          "category": "饮料",
+          "location": "A-02-02",
+          "on_hand": 0,
+          "locked": 0,
+          "safety_stock": 80,
+          "unit": "瓶",
+          "updated_at": "2026-12-16T08:30:00",
+          "available": 0,
+          "risk": "out"
+        },
+        {
+          "sku": "SKU-P1500",
+          "name": "气泡水480ml",
+          "category": "饮料",
+          "location": "A-04-01",
+          "on_hand": 0,
+          "locked": 6,
+          "safety_stock": 100,
+          "unit": "瓶",
+          "updated_at": "2026-12-16T08:30:00",
+          "available": -6,
+          "risk": "out"
+        }
+      ]
+    }
+  },
+  "ingest_traversal_suffix": {
+    "status": 400,
+    "elapsed_ms": 17.0,
+    "ok": false,
+    "error": {
+      "code": "E_INTERNAL",
+      "msg": "仅支持已存在的 .md/.txt 台账文件"
+    },
+    "data_brief": null
+  },
+  "ingest_outside_md": {
+    "status": 200,
+    "elapsed_ms": 12.6,
+    "ok": true,
+    "error": null,
+    "data_brief": {}
+  },
+  "ingest_missing": {
+    "status": 400,
+    "elapsed_ms": 3.3,
+    "ok": false,
+    "error": {
+      "code": "E_INTERNAL",
+      "msg": "仅支持已存在的 .md/.txt 台账文件"
+    },
+    "data_brief": null
+  },
+  "exec_import_outside": {
+    "status": 500,
+    "elapsed_ms": 129.3,
+    "ok": false,
+    "error": {
+      "code": "E_INTERNAL",
+      "msg": "服务内部错误"
+    },
+    "data_brief": null
+  },
+  "exec_import_traversal": {
+    "status": 500,
+    "elapsed_ms": 5.9,
+    "ok": false,
+    "error": {
+      "code": "E_INTERNAL",
+      "msg": "服务内部错误"
+    },
+    "data_brief": null
+  },
+  "viewer_create_task": {
+    "status": 403,
+    "elapsed_ms": 3.0,
+    "ok": false,
+    "error": {
+      "code": "E_PERM",
+      "msg": "E_PERM: 角色 viewer 无写权限"
+    },
+    "data_brief": null
+  },
+  "safety_create_task": {
+    "status": 403,
+    "elapsed_ms": 2.3,
+    "ok": false,
+    "error": {
+      "code": "E_PERM",
+      "msg": "E_PERM: 角色 safety 无写权限"
+    },
+    "data_brief": null
+  },
+  "operator_wms_import": {
+    "status": 403,
+    "elapsed_ms": 2.4,
+    "ok": false,
+    "error": {
+      "code": "E_PERM",
+      "msg": "角色 operator 无写权限"
+    },
+    "data_brief": null
+  },
+  "viewer_wms_export": {
+    "status": 200,
+    "elapsed_ms": 4.7,
+    "ok": null,
+    "error": null,
+    "data_brief": null
+  },
+  "malformed_json": {
+    "status": 400,
+    "body": "{\"ok\":false,\"data\":null,\"error\":{\"code\":\"E_SCHEMA\",\"msg\":\"请求参数不符合约定结构\"}}"
+  },
+  "oversize_query": {
+    "status": 400,
+    "body": "{\"ok\":false,\"data\":null,\"error\":{\"code\":\"E_SCHEMA\",\"msg\":\"请求参数不符合约定结构\"}}"
+  }
+}

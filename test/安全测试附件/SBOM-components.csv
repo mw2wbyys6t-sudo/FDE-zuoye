@@ -1,0 +1,25 @@
+﻿序号,组件,版本,类型,范围,许可证,PURL,来源/路径,已知漏洞(截至2026-12-17)
+1,annotated-doc,0.0.7,library,传递依赖,MIT,pkg:pypi/annotated-doc@0.0.7,requirements.txt,0（pip-audit）
+2,annotated-types,0.8.0,library,传递依赖,MIT,pkg:pypi/annotated-types@0.8.0,requirements.txt,0（pip-audit）
+3,anyio,4.16.0,library,传递依赖,MIT,pkg:pypi/anyio@4.16.0,requirements.txt,0（pip-audit）
+4,certifi,2026.11.20,library,传递依赖,MPL-2.0,pkg:pypi/certifi@2026.11.20,requirements.txt,0（pip-audit）
+5,click,8.5.1,library,传递依赖,BSD-3-Clause,pkg:pypi/click@8.5.1,requirements.txt,0（pip-audit）
+6,colorama,0.4.6,library,传递依赖,BSD,pkg:pypi/colorama@0.4.6,requirements.txt,0（pip-audit）
+7,fastapi,0.141.1,library,直接依赖,MIT,pkg:pypi/fastapi@0.141.1,requirements.txt,0（pip-audit）
+8,h11,0.16.0,library,传递依赖,MIT,pkg:pypi/h11@0.16.0,requirements.txt,0（pip-audit）
+9,httpcore,1.0.9,library,传递依赖,BSD-3-Clause,pkg:pypi/httpcore@1.0.9,requirements.txt,0（pip-audit）
+10,httpx,0.28.1,library,直接依赖,BSD-3-Clause,pkg:pypi/httpx@0.28.1,requirements.txt,0（pip-audit）
+11,idna,3.22,library,传递依赖,BSD-3-Clause,pkg:pypi/idna@3.22,requirements.txt,0（pip-audit）
+12,iniconfig,2.3.1,library,传递依赖,MIT,pkg:pypi/iniconfig@2.3.1,requirements.txt,0（pip-audit）
+13,pluggy,1.7.0,library,传递依赖,MIT,pkg:pypi/pluggy@1.7.0,requirements.txt,0（pip-audit）
+14,pydantic,2.12.5,library,直接依赖,MIT,pkg:pypi/pydantic@2.12.5,requirements.txt,0（pip-audit）
+15,pydantic-core,2.41.5,library,传递依赖,MIT,pkg:pypi/pydantic-core@2.41.5,requirements.txt,0（pip-audit）
+16,pygments,2.21.0,library,传递依赖,BSD-2-Clause,pkg:pypi/pygments@2.21.0,requirements.txt,0（pip-audit）
+17,pytest,9.1.1,library,直接依赖,MIT,pkg:pypi/pytest@9.1.1,requirements.txt,0（pip-audit）
+18,pyyaml,6.0.3,library,直接依赖,MIT,pkg:pypi/pyyaml@6.0.3,requirements.txt,0（pip-audit）
+19,starlette,1.10.0,library,传递依赖,BSD-3-Clause,pkg:pypi/starlette@1.10.0,requirements.txt,0（pip-audit）
+20,typing-extensions,4.16.0,library,传递依赖,PSF-2.0,pkg:pypi/typing-extensions@4.16.0,requirements.txt,0（pip-audit）
+21,typing-inspection,0.4.5,library,传递依赖,MIT,pkg:pypi/typing-inspection@0.4.5,requirements.txt,0（pip-audit）
+22,uvicorn,0.54.0,library,直接依赖,BSD-3-Clause,pkg:pypi/uvicorn@0.54.0,requirements.txt,0（pip-audit）
+23,three,0.128.0,library,内置前端库,MIT,pkg:npm/three@0.128.0,vendored:app/web/vendor/three.min.js,0（OSV 查询 three@0.128.0）
+24,OrbitControls (three.js examples),0.128.0,library,内置前端库,MIT,pkg:npm/three@0.128.0#OrbitControls.js,vendored:app/web/vendor/OrbitControls.js,0（OSV 查询 three@0.128.0）

@@ -10,6 +10,7 @@
 ├─ README.md
 ├─ fde-agent/                                    # 可运行系统、测试与 WMS 报表
 ├─ deploy/static-demo/                           # 无后端静态演示包
+├─ test/                                         # 安全测试报告（MD/DOCX）与扫描附件（SBOM 等）
 └─ docs/
    ├─ 远川物流-拣完了，却装错了车-四份可核对资料.html   # 客户简报 / 现状信息请求表 / 访谈材料
    ├─ discovery-report.md                              # 业务需求发现报告（36 条事实、四来源核对、REQ-1~6）
@@ -158,6 +159,16 @@
 - 覆盖范围：能否跑起来、功能对不对、智能体真实调用（本地 Ollama）、回答质量、业务闭环（挂起三要素闭环 + 方案四步与人工签核）、异常与边界（403/400、390px 移动端）、性能与稳定性、文档与部署。
 - 主要缺陷：D1 模型冷启动首次请求可能超过 30 秒超时（一般，待修复）；D2 WMS 报表 Agent 真实模型输出不符合 `ReportInsight` 契约，已降级为规则结果并保留 trace（一般，待修复）；D3 现场解释文案偏机械、缺标点（轻微，不修）。
 - 说明：报告依据 2026-12-17 的真实执行记录整理，截图均嵌入 DOCX；姓名/学号与签名请作者本人核对确认。
+
+## 安全测试（2026-12-17）
+
+对 `fde-agent`（commit `a234776`）完成 SBOM、SCA、动态安全测试、Bandit SAST、密钥扫描与 OpenSSF Scorecard 评分，报告与原始扫描附件见 [`test/`](./test/)：
+
+- 报告：[`test/安全测试报告-仓鉴CangJian-2026-12-17.docx`](./test/安全测试报告-仓鉴CangJian-2026-12-17.docx) ／ [`test/安全测试报告-仓鉴CangJian-2026-12-17.md`](./test/安全测试报告-仓鉴CangJian-2026-12-17.md)
+- 附件：[`test/安全测试附件/`](./test/安全测试附件/)（CycloneDX SBOM、SBOM 清单 CSV、pip-audit、OSV、Bandit、动态探针、密钥扫描、Scorecard 原始结果）
+- SBOM：24 个组件（22 个 Python 包 + 2 个内置前端库 three.js r128 / OrbitControls）；SCA：**0 个已知漏洞**；Bandit 14 条告警经复核 0 条可直接利用。
+- OpenSSF Scorecard：**2.2 / 10**（空项为分支保护、Code Review、LICENSE、SECURITY.md、CI/SAST、Dependabot 等治理能力缺失）。
+- 结论：**有条件通过**；公网部署前优先修复 F1（演示凭据与 X-Role 默认开启）、F2（服务端文件路径参数）、F3（`/v1/exec/import` 500 错误）。
 
 ## 系统代码（fde-agent）
 
